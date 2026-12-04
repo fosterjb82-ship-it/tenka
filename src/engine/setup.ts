@@ -75,6 +75,7 @@ export function createGame(config: GameConfig, data: GameData = defaultData): Ga
     eraEnding: false,
     fallen: {},
     battle: null,
+    lastBattle: null,
     nextBattleId: 1,
     pending: [],
     winner: null,

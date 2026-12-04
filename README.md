@@ -11,7 +11,8 @@ TypeScript + Vite + React (SVG over the board image), Vitest for tests, npm.
 
 ```bash
 npm install
-npm run dev        # app (M1: engine preview page only)
+npm run dev        # play in the browser (http://localhost:5173)
+npm run build      # static build in dist/ (runs from any folder or static host)
 npm test           # unit tests
 npm run typecheck
 npm run sim -- 20 6 1   # headless games: [games] [clans] [first seed] [--no-neutral-turmoil]
@@ -23,7 +24,8 @@ npm run sim -- 20 6 1   # headless games: [games] [clans] [first seed] [--no-neu
 assets/        board art and click mask (served at the site root)
 data/          map.json, clans.json, units.json, rules.json (all tunables)
 src/engine/    rules engine: pure TypeScript, no UI imports
-src/ui/        React UI
+src/ui/        React UI (board, panels, modals, menu)
+src/ai/        AI players (placeholder bot for now)
 scripts/       headless simulation
 tests/         Vitest suites
 ```
@@ -36,6 +38,15 @@ tests/         Vitest suites
 - `estimateBattle(state, data, attack)` gives the odds the battle screen shows (500 simulated battles, no hidden information).
 - Rules code never checks whether a clan is human or AI.
 - Numbers live in `data/rules.json`, not in code.
+
+## Playing
+
+Pick a clan, the number of AI opponents and a difficulty, then Begin.
+
+- **Your turn:** click a province with your units, choose how many to send, then click a highlighted province (white: move, red: battle; you see the odds first). *Sea March* lands units via chains of your ships. Click a sea zone with your ships to sail them. Click one of your castles to muster or fortify. *Rest* and *Sell* are below.
+- **Decisions:** support, daimyo rerolls, casualties, retreats and upkeep appear as dialogs when they're yours.
+- **Board:** chips show units (D daimyo, S samurai, A ashigaru, C cavalry, Q arquebusiers, ⛵ ships); dashed chips with ↯ are routed. Dark squares are castle fortify levels. Hover for details.
+- The game autosaves in the browser (Continue on the menu); Save/Load file and Export log are at the bottom of the sidebar.
 
 ## Demo rule defaults (spec gaps)
 
@@ -68,6 +79,6 @@ Where the spec leaves a rule open, the engine uses these defaults. Most can be s
 | M1 | Engine core: state, setup, map, seasons/months, turn order, Harvest, Upkeep | Done |
 | M2 | Movement and battles | Done |
 | M3 | Cards and eras | |
-| M4 | Board UI | |
+| M4 | Board UI | Done (AI clans use a placeholder bot until M5) |
 | M5 | AI and headless simulation | |
 | M6 | Polish for playtest | |

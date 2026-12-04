@@ -1,0 +1,131 @@
+:root {
+  --sea: #1d2b3d;
+  --sea-dark: #142030;
+  --paper: #f1e6cc;
+  --paper-2: #e6d7b5;
+  --ink: #2b2118;
+  --muted: #7a6a55;
+  --red: #b22826;
+  --gold: #c99a2e;
+  --line: #cdb88f;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  color: var(--ink);
+  background: var(--sea);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: radial-gradient(circle at 30% 20%, #26384f, var(--sea-dark)); min-height: 100vh; }
+button, select, input, .button {
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer; display: inline-block;
+}
+button:hover:not(:disabled), .button:hover { background: #fff6df; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--red); color: #fff; border-color: #7d1716; }
+button.primary:hover:not(:disabled) { background: #c93633; }
+button.link { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 0; }
+button.on { background: var(--ink); color: var(--paper); }
+input[type='number'] { width: 9em; }
+h1, h2, h3 { margin: 0 0 6px; font-weight: 600; }
+h2 { font-size: 18px; }
+h3 { font-size: 15px; }
+.small { font-size: 13px; }
+.muted { color: var(--muted); }
+.warn { color: var(--red); }
+.error { background: #f7d6cf; border: 1px solid var(--red); color: #6b1210; padding: 6px 8px; border-radius: 6px; margin-top: 6px; font-size: 13px; cursor: pointer; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.3); }
+.swatch.big { width: 22px; height: 22px; }
+.clan-name { white-space: nowrap; }
+
+/* Layout */
+.game { display: flex; gap: 14px; padding: 12px; height: 100vh; }
+.board-col { flex: 0 1 auto; height: calc(100vh - 24px); display: flex; justify-content: center; }
+.side-col { flex: 1 1 380px; min-width: 360px; max-width: 520px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 2px; }
+.panel { background: var(--paper); border-radius: 8px; padding: 10px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.subpanel { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+
+/* Board */
+.board { position: relative; height: 100%; max-width: 100%; user-select: none; border-radius: 6px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+.board img, .board canvas, .board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.board canvas { pointer-events: none; }
+.board svg { pointer-events: none; }
+.board-loading { position: absolute; top: 10px; left: 10px; color: #fff; }
+.stack-text { font: 700 16px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 2px; }
+.fortify { fill: #2b2118; stroke: #f1e6cc; stroke-width: 2; }
+.fortify-text { font: 700 15px system-ui, sans-serif; fill: #f1e6cc; }
+.battle-marker { fill: rgba(178,40,38,.85); stroke: #fff; stroke-width: 2; }
+.tooltip { position: absolute; background: rgba(241,230,204,.97); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 13px; pointer-events: none; max-width: 280px; box-shadow: 0 2px 8px rgba(0,0,0,.35); z-index: 5; }
+
+/* Top bar */
+.topbar .season { display: flex; gap: 12px; align-items: baseline; }
+.season-name { font-size: 22px; font-weight: 700; }
+.turmoil { display: flex; align-items: center; gap: 3px; margin: 6px 0; }
+.turmoil .label { margin-right: 6px; font-size: 13px; }
+.pip { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--muted); background: #fff8; }
+.pip.on { background: var(--red); border-color: #6b1210; }
+.order { display: flex; flex-wrap: wrap; gap: 4px; }
+.order-chip { font-size: 12px; border: 2px solid; border-radius: 10px; padding: 1px 7px; background: #fff7; }
+.order-chip.active { background: var(--ink); color: var(--paper); }
+.order-chip.done { opacity: .5; }
+
+.clan-panel { border-top: 5px solid; }
+.resources { display: flex; gap: 24px; margin: 4px 0; }
+.resources .big { font-size: 26px; font-weight: 700; }
+.selection-title { display: flex; gap: 10px; align-items: baseline; }
+.mode { display: flex; gap: 4px; }
+.picker { display: flex; flex-direction: column; gap: 3px; }
+.picker-row { display: grid; grid-template-columns: minmax(9em, auto) 28px 26px 28px auto; gap: 6px; align-items: center; font-size: 14px; }
+.picker-row button { padding: 0 6px; }
+.picker-n { text-align: center; font-weight: 700; }
+.economy { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+.waiting { font-style: italic; }
+.ai-controls { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+table.clans { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.clans th { text-align: left; font-weight: 600; border-bottom: 1px solid var(--line); }
+table.clans td, table.clans th { padding: 2px 4px; }
+.log { flex: 1 0 180px; max-height: 300px; overflow-y: auto; font-size: 13px; line-height: 1.35; }
+.log-season { font-weight: 700; margin-top: 4px; }
+.log-battle { color: var(--red); }
+.footer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Modals */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(10,15,25,.55); display: flex; align-items: center; justify-content: center; z-index: 20; }
+.modal { background: var(--paper); border-radius: 10px; padding: 18px 20px; width: min(620px, 94vw); max-height: 92vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.modal p { margin: 6px 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.battle-summary { background: #fff6; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.battle-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0; }
+.side-title { font-weight: 600; }
+.battle-result { font-weight: 700; margin-top: 4px; }
+.dice { display: inline-flex; flex-wrap: wrap; gap: 3px; margin: 3px 0; }
+.die { width: 26px; height: 26px; padding: 0; border-radius: 5px; font: 700 14px system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; border: 2px solid transparent; }
+.die:disabled { opacity: 1; cursor: default; }
+.die.casualty { background: #b22826; color: #fff; }
+.die.hit { background: #e59a3a; color: #fff; }
+.die.guard { background: #3b6ea5; color: #fff; }
+.die.miss { background: #cfc4ad; color: #5b4f3e; }
+.die.sel { border-color: #111; transform: translateY(-2px); box-shadow: 0 2px 0 #111; }
+.legend .die { width: 18px; height: 18px; font-size: 11px; margin: 0 2px 0 8px; }
+.odds { margin: 10px 0; }
+.odds-bar { height: 12px; background: #cfc4ad; border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
+.odds-bar div { height: 100%; background: linear-gradient(90deg, #b22826, #e59a3a); }
+.winner { font-size: 18px; font-weight: 700; }
+
+/* Menu */
+.menu { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.menu-card { background: var(--paper); border-radius: 12px; padding: 24px 28px; width: min(860px, 96vw); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.menu-card h2 { margin-top: 18px; }
+.title { display: flex; align-items: center; gap: 14px; }
+.title h1 { font-size: 44px; letter-spacing: 2px; }
+.seal { background: var(--red); color: #fff; border-radius: 50%; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.clan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.clan-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; border-width: 2px; padding: 8px 10px; background: #fff5; }
+.clan-choice.on { background: #fff; color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.form-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 10px 0; }
+.big-button { font-size: 18px; padding: 8px 28px; margin-top: 6px; }
+@media (max-width: 1100px) {
+  .game { flex-direction: column; height: auto; }
+  .board-col { height: auto; }
+  .board { height: auto; width: 100%; }
+  .side-col { max-width: none; }
+}

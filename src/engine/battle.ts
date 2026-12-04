@@ -65,6 +65,7 @@ export function startBattle(
     dice: { attacker: [], defender: [] },
     rerolled: { attacker: false, defender: false },
     outcome: null,
+    losses: { attacker: {}, defender: {} },
   };
   state.step = 'battle';
   log(
@@ -381,6 +382,8 @@ function destroy(state: GameState, data: GameData, b: Battle, r: BattleUnitRef):
     removeUnits(state, r.location, r.owner, r.unit, r.count, r.routed);
   }
   log(state, data, `${ownerName(data, r.owner)} loses ${r.count} ${data.units[r.unit].name.toLowerCase()}.`);
+  const side: Side = r.owner === b.attacker || b.supporters.some((s) => s.clan === r.owner && s.side === 'attacker') ? 'attacker' : 'defender';
+  b.losses[side][r.unit] = (b.losses[side][r.unit] ?? 0) + r.count;
   if (r.unit === 'daimyo' && r.owner !== NEUTRAL) killDaimyo(state, data, r.owner);
   else addFallen(state, data, r.owner, r.unit, r.count);
 }
@@ -492,6 +495,7 @@ function finish(state: GameState, data: GameData, b: Battle): void {
     if (b.kind === 'land') setController(state, data, b.location, b.attacker);
   }
   // TODO(M3): Proven in Battle / Humble the Mighty track battles won.
+  state.lastBattle = structuredClone(b);
   state.battle = null;
 }
 
@@ -534,6 +538,7 @@ export function estimateBattle(
     dice: { attacker: [], defender: [] },
     rerolled: { attacker: false, defender: false },
     outcome: null,
+    losses: { attacker: {}, defender: {} },
   };
   const groups = { attacker: sideGroups(state, data, b, 'attacker'), defender: sideGroups(state, data, b, 'defender') };
   const castle = castleCancel(state, data, b);

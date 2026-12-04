@@ -130,6 +130,8 @@ export interface Battle {
   dice: Record<Side, Die[]>;
   rerolled: Record<Side, boolean>;
   outcome: BattleOutcome | null;
+  /** Units destroyed on each side (casualties, routed defenders, no retreat). */
+  losses: Record<Side, UnitCounts>;
 }
 
 export interface LogEntry {
@@ -179,6 +181,8 @@ export interface GameState {
   /** Destroyed units waiting on the Fallen pile; they rejoin their pools when it empties. */
   fallen: Partial<Record<ClanId, UnitCounts>>;
   battle: Battle | null;
+  /** The most recent finished battle, as it ended (for battle reports). */
+  lastBattle: Battle | null;
   nextBattleId: number;
 
   pending: Decision[];
