@@ -1,0 +1,11 @@
+{
+  "seatOrder": ["oda", "tokugawa", "takeda", "uesugi", "mori", "shimazu"],
+  "clans": {
+    "oda":      { "name": "Oda",      "home": "owari",   "color": [178, 40, 38],  "passive": "marketDiscount",    "passiveText": "Market cards cost 1 less money.",                                   "clanCards": ["okehazama", "nagashino_volley", "tenka_fubu"] },
+    "tokugawa": { "name": "Tokugawa", "home": "mikawa",  "color": [74, 122, 58],  "passive": "allianceIncome",    "passiveText": "Alliance pays 2 rice + 2 money instead of 1 + 1.",                  "clanCards": ["years_as_a_hostage", "mikawa_retainers", "sekigahara"] },
+    "takeda":   { "name": "Takeda",   "home": "shinano", "color": [214, 120, 32], "passive": "cavalryDoubleMarch","passiveText": "Cavalry may March 2 provinces (through empty or own provinces).",  "clanCards": ["furinkazan", "kai_gold_mines", "mountain_fortress"] },
+    "uesugi":   { "name": "Uesugi",   "home": "echigo",  "color": [108, 74, 150], "passive": "daimyoExtraDie",    "passiveText": "Daimyo adds 3 dice instead of 2.",                                  "clanCards": ["salt_to_the_enemy", "kawanakajima", "echigo_levy"] },
+    "mori":     { "name": "Mōri",     "home": "aki",     "color": [48, 86, 140],  "passive": "navalPower",        "passiveText": "Ships cost 1 less money; ships roll 2 dice.",                       "clanCards": ["itsukushima", "three_arrows", "murakami_pirates"] },
+    "shimazu":  { "name": "Shimazu",  "home": "satsuma", "color": [58, 54, 52],   "passive": "nanbanBonus",       "passiveText": "+1 money whenever a Nanban event is drawn.",                        "clanCards": ["tsurinobuse", "tanegashima_muskets", "unify_kyushu"] }
+  }
+}
