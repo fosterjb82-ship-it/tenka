@@ -1,0 +1,1156 @@
+{
+ "board": {
+  "width": 1200,
+  "height": 1500,
+  "image": "tenka_map_v02.png",
+  "regionMask": "tenka_map_v02_regions.png",
+  "maskEncoding": "R channel = province index+1 (provinces[] order), G channel = sea zone index+1 (seaZones[] order), black = border/none"
+ },
+ "provinces": [
+  {
+   "id": "satsuma",
+   "name": "Satsuma",
+   "region": "Kyūshū",
+   "type": "both",
+   "rice": 2,
+   "money": 1,
+   "castle": true,
+   "coast": true,
+   "port": "S2",
+   "home": "shimazu",
+   "neighbors": [
+    "higo"
+   ],
+   "seaZones": [
+    "S2",
+    "S3"
+   ],
+   "anchor": [
+    361,
+    1328
+   ],
+   "maskColor": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "higo",
+   "name": "Higo",
+   "region": "Kyūshū",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": true,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "hizen",
+    "satsuma"
+   ],
+   "seaZones": [
+    "S2",
+    "S3"
+   ],
+   "anchor": [
+    363,
+    1231
+   ],
+   "maskColor": [
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "hizen",
+   "name": "Hizen",
+   "region": "Kyūshū",
+   "type": "money",
+   "rice": 0,
+   "money": 2,
+   "castle": false,
+   "coast": true,
+   "port": "S2",
+   "home": null,
+   "neighbors": [
+    "higo"
+   ],
+   "seaZones": [
+    "S2",
+    "S3",
+    "S10"
+   ],
+   "anchor": [
+    271,
+    1209
+   ],
+   "maskColor": [
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "aki",
+   "name": "Aki",
+   "region": "Chūgoku",
+   "type": "both",
+   "rice": 2,
+   "money": 1,
+   "castle": true,
+   "coast": true,
+   "port": "S3",
+   "home": "mori",
+   "neighbors": [
+    "harima",
+    "iwami",
+    "izumo"
+   ],
+   "seaZones": [
+    "S3",
+    "S10"
+   ],
+   "anchor": [
+    447,
+    979
+   ],
+   "maskColor": [
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "iwami",
+   "name": "Iwami",
+   "region": "Chūgoku",
+   "type": "money",
+   "rice": 0,
+   "money": 2,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "aki",
+    "izumo"
+   ],
+   "seaZones": [
+    "S10"
+   ],
+   "anchor": [
+    396,
+    964
+   ],
+   "maskColor": [
+    5,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "izumo",
+   "name": "Izumo",
+   "region": "Chūgoku",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": true,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "aki",
+    "harima",
+    "iwami"
+   ],
+   "seaZones": [
+    "S10"
+   ],
+   "anchor": [
+    456,
+    913
+   ],
+   "maskColor": [
+    6,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "harima",
+   "name": "Harima",
+   "region": "Chūgoku",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "aki",
+    "echizen",
+    "izumo",
+    "kyoto",
+    "settsu"
+   ],
+   "seaZones": [
+    "S3",
+    "S9",
+    "S10"
+   ],
+   "anchor": [
+    526,
+    872
+   ],
+   "maskColor": [
+    7,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "kyoto",
+   "name": "Kyoto",
+   "region": "Kinai",
+   "type": "both",
+   "rice": 1,
+   "money": 2,
+   "castle": true,
+   "coast": false,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "echizen",
+    "harima",
+    "ise",
+    "settsu",
+    "yamato",
+    "omi"
+   ],
+   "seaZones": [],
+   "anchor": [
+    615,
+    896
+   ],
+   "maskColor": [
+    8,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "settsu",
+   "name": "Settsu",
+   "region": "Kinai",
+   "type": "money",
+   "rice": 0,
+   "money": 2,
+   "castle": false,
+   "coast": true,
+   "port": "S3",
+   "home": null,
+   "neighbors": [
+    "harima",
+    "kii",
+    "kyoto",
+    "yamato"
+   ],
+   "seaZones": [
+    "S3"
+   ],
+   "anchor": [
+    599,
+    938
+   ],
+   "maskColor": [
+    9,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "yamato",
+   "name": "Yamato",
+   "region": "Kinai",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": false,
+   "coast": false,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "ise",
+    "kii",
+    "kyoto",
+    "settsu"
+   ],
+   "seaZones": [],
+   "anchor": [
+    650,
+    955
+   ],
+   "maskColor": [
+    10,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "kii",
+   "name": "Kii",
+   "region": "Kinai",
+   "type": "money",
+   "rice": 0,
+   "money": 1,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "ise",
+    "settsu",
+    "yamato"
+   ],
+   "seaZones": [
+    "S3",
+    "S4"
+   ],
+   "anchor": [
+    653,
+    1005
+   ],
+   "maskColor": [
+    11,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "ise",
+   "name": "Ise",
+   "region": "Tōkai",
+   "type": "money",
+   "rice": 0,
+   "money": 1,
+   "castle": false,
+   "coast": true,
+   "port": "S4",
+   "home": null,
+   "neighbors": [
+    "kii",
+    "kyoto",
+    "mikawa",
+    "owari",
+    "yamato",
+    "omi"
+   ],
+   "seaZones": [
+    "S4"
+   ],
+   "anchor": [
+    705,
+    925
+   ],
+   "maskColor": [
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "omi",
+   "name": "Ōmi",
+   "region": "Kinai",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": true,
+   "coast": false,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "echizen",
+    "ise",
+    "kyoto",
+    "mino",
+    "owari"
+   ],
+   "seaZones": [],
+   "anchor": [
+    647,
+    846
+   ],
+   "maskColor": [
+    13,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "owari",
+   "name": "Owari",
+   "region": "Tōkai",
+   "type": "both",
+   "rice": 2,
+   "money": 1,
+   "castle": true,
+   "coast": true,
+   "port": "S4",
+   "home": "oda",
+   "neighbors": [
+    "ise",
+    "mikawa",
+    "mino",
+    "omi"
+   ],
+   "seaZones": [
+    "S4"
+   ],
+   "anchor": [
+    721,
+    833
+   ],
+   "maskColor": [
+    14,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "mino",
+   "name": "Mino",
+   "region": "Tōkai",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": true,
+   "coast": false,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "echizen",
+    "etchu",
+    "kai",
+    "mikawa",
+    "owari",
+    "shinano",
+    "suruga",
+    "omi"
+   ],
+   "seaZones": [],
+   "anchor": [
+    714,
+    740
+   ],
+   "maskColor": [
+    15,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "mikawa",
+   "name": "Mikawa",
+   "region": "Tōkai",
+   "type": "both",
+   "rice": 2,
+   "money": 1,
+   "castle": true,
+   "coast": true,
+   "port": "S4",
+   "home": "tokugawa",
+   "neighbors": [
+    "ise",
+    "mino",
+    "owari",
+    "suruga",
+    "totomi"
+   ],
+   "seaZones": [
+    "S4"
+   ],
+   "anchor": [
+    786,
+    855
+   ],
+   "maskColor": [
+    16,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "totomi",
+   "name": "Tōtōmi",
+   "region": "Tōkai",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": true,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "mikawa",
+    "sagami",
+    "suruga"
+   ],
+   "seaZones": [
+    "S4"
+   ],
+   "anchor": [
+    831,
+    826
+   ],
+   "maskColor": [
+    17,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "suruga",
+   "name": "Suruga",
+   "region": "Tōkai",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "kai",
+    "mikawa",
+    "mino",
+    "sagami",
+    "totomi"
+   ],
+   "seaZones": [
+    "S4"
+   ],
+   "anchor": [
+    849,
+    768
+   ],
+   "maskColor": [
+    18,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "kai",
+   "name": "Kai",
+   "region": "Kantō",
+   "type": "money",
+   "rice": 0,
+   "money": 2,
+   "castle": false,
+   "coast": false,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "kozuke",
+    "mino",
+    "musashi",
+    "sagami",
+    "shinano",
+    "suruga"
+   ],
+   "seaZones": [],
+   "anchor": [
+    824,
+    729
+   ],
+   "maskColor": [
+    19,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "shinano",
+   "name": "Shinano",
+   "region": "Kantō",
+   "type": "both",
+   "rice": 2,
+   "money": 1,
+   "castle": true,
+   "coast": false,
+   "port": null,
+   "home": "takeda",
+   "neighbors": [
+    "echigo",
+    "etchu",
+    "kai",
+    "kozuke",
+    "mino"
+   ],
+   "seaZones": [],
+   "anchor": [
+    781,
+    686
+   ],
+   "maskColor": [
+    20,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "etchu",
+   "name": "Etchū",
+   "region": "Hokuriku",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "echigo",
+    "echizen",
+    "mino",
+    "shinano"
+   ],
+   "seaZones": [
+    "S9"
+   ],
+   "anchor": [
+    649,
+    646
+   ],
+   "maskColor": [
+    21,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "echizen",
+   "name": "Echizen",
+   "region": "Hokuriku",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "etchu",
+    "harima",
+    "kyoto",
+    "mino",
+    "omi"
+   ],
+   "seaZones": [
+    "S9"
+   ],
+   "anchor": [
+    625,
+    737
+   ],
+   "maskColor": [
+    22,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "echigo",
+   "name": "Echigo",
+   "region": "Hokuriku",
+   "type": "both",
+   "rice": 2,
+   "money": 1,
+   "castle": true,
+   "coast": true,
+   "port": "S9",
+   "home": "uesugi",
+   "neighbors": [
+    "dewa",
+    "etchu",
+    "kozuke",
+    "mutsu",
+    "shinano"
+   ],
+   "seaZones": [
+    "S8",
+    "S9"
+   ],
+   "anchor": [
+    817,
+    507
+   ],
+   "maskColor": [
+    23,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "kozuke",
+   "name": "Kōzuke",
+   "region": "Kantō",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": true,
+   "coast": false,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "echigo",
+    "kai",
+    "musashi",
+    "mutsu",
+    "shinano"
+   ],
+   "seaZones": [],
+   "anchor": [
+    861,
+    605
+   ],
+   "maskColor": [
+    24,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "musashi",
+   "name": "Musashi",
+   "region": "Kantō",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "kai",
+    "kozuke",
+    "mutsu",
+    "sagami"
+   ],
+   "seaZones": [
+    "S6"
+   ],
+   "anchor": [
+    931,
+    676
+   ],
+   "maskColor": [
+    25,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "sagami",
+   "name": "Sagami",
+   "region": "Kantō",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": true,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "kai",
+    "musashi",
+    "suruga",
+    "totomi"
+   ],
+   "seaZones": [
+    "S4",
+    "S6"
+   ],
+   "anchor": [
+    884,
+    747
+   ],
+   "maskColor": [
+    26,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "dewa",
+   "name": "Dewa",
+   "region": "Tōhoku",
+   "type": "rice",
+   "rice": 1,
+   "money": 0,
+   "castle": true,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "echigo",
+    "mutsu"
+   ],
+   "seaZones": [
+    "S8"
+   ],
+   "anchor": [
+    823,
+    346
+   ],
+   "maskColor": [
+    27,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "mutsu",
+   "name": "Mutsu",
+   "region": "Tōhoku",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [
+    "dewa",
+    "echigo",
+    "kozuke",
+    "musashi"
+   ],
+   "seaZones": [
+    "S6",
+    "S7",
+    "S8"
+   ],
+   "anchor": [
+    890,
+    291
+   ],
+   "maskColor": [
+    28,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "tosa",
+   "name": "Tosa",
+   "region": "Shikoku",
+   "type": "rice",
+   "rice": 2,
+   "money": 0,
+   "castle": true,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [],
+   "seaZones": [
+    "S3"
+   ],
+   "anchor": [
+    466,
+    1111
+   ],
+   "maskColor": [
+    29,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "sado",
+   "name": "Sado",
+   "region": "Hokuriku",
+   "type": "money",
+   "rice": 0,
+   "money": 2,
+   "castle": false,
+   "coast": true,
+   "port": null,
+   "home": null,
+   "neighbors": [],
+   "seaZones": [
+    "S9"
+   ],
+   "anchor": [
+    730,
+    518
+   ],
+   "maskColor": [
+    30,
+    0,
+    0
+   ]
+  }
+ ],
+ "seaZones": [
+  {
+   "id": "S1",
+   "name": "Western Ocean",
+   "openOcean": true,
+   "trade": null,
+   "coastalProvinces": [],
+   "neighbors": [
+    "S2",
+    "S8",
+    "S9",
+    "S10"
+   ],
+   "anchor": [
+    0,
+    435
+   ],
+   "maskColor": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "id": "S2",
+   "name": "Southwest Sea",
+   "openOcean": false,
+   "trade": "nanban",
+   "coastalProvinces": [
+    "higo",
+    "hizen",
+    "satsuma"
+   ],
+   "neighbors": [
+    "S1",
+    "S3",
+    "S10"
+   ],
+   "anchor": [
+    0,
+    1499
+   ],
+   "maskColor": [
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "id": "S3",
+   "name": "Inland & Southern Sea",
+   "openOcean": false,
+   "trade": "sakai",
+   "coastalProvinces": [
+    "aki",
+    "harima",
+    "higo",
+    "hizen",
+    "kii",
+    "satsuma",
+    "settsu",
+    "tosa"
+   ],
+   "neighbors": [
+    "S2",
+    "S4",
+    "S10"
+   ],
+   "anchor": [
+    614,
+    1312
+   ],
+   "maskColor": [
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "id": "S4",
+   "name": "Pacific Coast",
+   "openOcean": false,
+   "trade": null,
+   "coastalProvinces": [
+    "ise",
+    "kii",
+    "mikawa",
+    "owari",
+    "sagami",
+    "suruga",
+    "totomi"
+   ],
+   "neighbors": [
+    "S3",
+    "S5",
+    "S6"
+   ],
+   "anchor": [
+    1074,
+    1499
+   ],
+   "maskColor": [
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "id": "S5",
+   "name": "Eastern Ocean",
+   "openOcean": true,
+   "trade": null,
+   "coastalProvinces": [],
+   "neighbors": [
+    "S4",
+    "S6"
+   ],
+   "anchor": [
+    1199,
+    544
+   ],
+   "maskColor": [
+    0,
+    5,
+    0
+   ]
+  },
+  {
+   "id": "S6",
+   "name": "Sanriku Sea",
+   "openOcean": false,
+   "trade": null,
+   "coastalProvinces": [
+    "musashi",
+    "mutsu",
+    "sagami"
+   ],
+   "neighbors": [
+    "S4",
+    "S5",
+    "S7"
+   ],
+   "anchor": [
+    1030,
+    465
+   ],
+   "maskColor": [
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "id": "S7",
+   "name": "Northern Strait",
+   "openOcean": false,
+   "trade": null,
+   "coastalProvinces": [
+    "mutsu"
+   ],
+   "neighbors": [
+    "S6",
+    "S8"
+   ],
+   "anchor": [
+    1199,
+    0
+   ],
+   "maskColor": [
+    0,
+    7,
+    0
+   ]
+  },
+  {
+   "id": "S8",
+   "name": "Northern Sea",
+   "openOcean": false,
+   "trade": null,
+   "coastalProvinces": [
+    "dewa",
+    "echigo",
+    "mutsu"
+   ],
+   "neighbors": [
+    "S1",
+    "S7",
+    "S9"
+   ],
+   "anchor": [
+    227,
+    0
+   ],
+   "maskColor": [
+    0,
+    8,
+    0
+   ]
+  },
+  {
+   "id": "S9",
+   "name": "Sea of Japan",
+   "openOcean": false,
+   "trade": "sado",
+   "coastalProvinces": [
+    "echigo",
+    "echizen",
+    "etchu",
+    "harima",
+    "sado"
+   ],
+   "neighbors": [
+    "S1",
+    "S8",
+    "S10"
+   ],
+   "anchor": [
+    472,
+    554
+   ],
+   "maskColor": [
+    0,
+    9,
+    0
+   ]
+  },
+  {
+   "id": "S10",
+   "name": "Sea of Japan South",
+   "openOcean": false,
+   "trade": null,
+   "coastalProvinces": [
+    "aki",
+    "harima",
+    "hizen",
+    "iwami",
+    "izumo"
+   ],
+   "neighbors": [
+    "S1",
+    "S2",
+    "S3",
+    "S9"
+   ],
+   "anchor": [
+    225,
+    918
+   ],
+   "maskColor": [
+    0,
+    10,
+    0
+   ]
+  }
+ ]
+}
