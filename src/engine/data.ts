@@ -63,6 +63,8 @@ export interface UnitDef {
   capacity?: number;
   bonusDice?: number;
   rerolls?: number;
+  /** Daimyo bonus dice roll as this unit. */
+  bonusDiceAs?: UnitType;
 }
 
 export interface ClanDef {
@@ -112,10 +114,25 @@ export interface Rules {
     winter: number;
     castleChange: number;
     kyotoChange: number;
+    /** Taking a castle from a neutral garrison counts as it changing hands. */
+    neutralCastleCounts: boolean;
     fallenPileSize: number;
     fallenPile: number;
     daimyoKilled: number;
     betrayal: number;
+  };
+  battle: {
+    /** A guard-cancelled casualty also stops counting toward the score (false: it still scores as a hit). */
+    guardCancelsScore: boolean;
+    /** Castle cancels plain hits first, then casualties (false: hits only). */
+    castleCancelsCasualties: boolean;
+    oddsSamples: number;
+    /** Ships in adjacent sea zones may support naval battles. */
+    navalSupport: boolean;
+    /** A defeated neutral garrison is destroyed instead of retreating. */
+    neutralLosersDestroyed: boolean;
+    /** Routed units retreating into an empty province take control of it. */
+    retreatTakesControl: boolean;
   };
   game: { eras: number; yearCap: number; kyoto: string; dominationProvinces: number };
   draft: { dealt: number; kept: number; passDirection: Record<string, 'left' | 'right'>; carryOver: number };

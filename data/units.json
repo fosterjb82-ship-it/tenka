@@ -1,12 +1,138 @@
 {
   "units": {
-    "ashigaru":    { "name": "Ashigaru",    "domain": "land", "cost": { "rice": 1, "money": 0 }, "hitsOn": [5],    "casualtyOn": [6],    "dice": 1, "attackDice": 1, "musterable": true,  "locked": false, "upkeepClass": "land" },
-    "samurai":     { "name": "Samurai",     "domain": "land", "cost": { "rice": 2, "money": 0 }, "hitsOn": [4, 5], "casualtyOn": [6],    "dice": 1, "attackDice": 1, "musterable": true,  "locked": false, "upkeepClass": "land" },
-    "cavalry":     { "name": "Cavalry",     "domain": "land", "cost": { "rice": 3, "money": 0 }, "hitsOn": [4, 5], "casualtyOn": [6],    "dice": 1, "attackDice": 2, "musterable": true,  "locked": false, "upkeepClass": "land" },
-    "arquebusier": { "name": "Arquebusier", "domain": "land", "cost": { "rice": 2, "money": 1 }, "hitsOn": [4, 5], "casualtyOn": [5, 6], "dice": 1, "attackDice": 1, "musterable": true,  "locked": true,  "upkeepClass": "land" },
-    "ship":        { "name": "Ship",        "domain": "sea",  "cost": { "rice": 0, "money": 2 }, "hitsOn": [4, 5], "casualtyOn": [6],    "dice": 1, "attackDice": 1, "musterable": true,  "locked": false, "upkeepClass": "ship", "capacity": 3 },
-    "daimyo":      { "name": "Daimyo",      "domain": "land", "cost": { "rice": 0, "money": 0 }, "hitsOn": [],     "casualtyOn": [],     "dice": 0, "attackDice": 0, "musterable": false, "locked": false, "upkeepClass": "free", "bonusDice": 2, "rerolls": 1 }
+    "ashigaru": {
+      "name": "Ashigaru",
+      "domain": "land",
+      "cost": {
+        "rice": 1,
+        "money": 0
+      },
+      "hitsOn": [
+        5
+      ],
+      "casualtyOn": [
+        6
+      ],
+      "dice": 1,
+      "attackDice": 1,
+      "musterable": true,
+      "locked": false,
+      "upkeepClass": "land"
+    },
+    "samurai": {
+      "name": "Samurai",
+      "domain": "land",
+      "cost": {
+        "rice": 2,
+        "money": 0
+      },
+      "hitsOn": [
+        4,
+        5
+      ],
+      "casualtyOn": [
+        6
+      ],
+      "dice": 1,
+      "attackDice": 1,
+      "musterable": true,
+      "locked": false,
+      "upkeepClass": "land"
+    },
+    "cavalry": {
+      "name": "Cavalry",
+      "domain": "land",
+      "cost": {
+        "rice": 3,
+        "money": 0
+      },
+      "hitsOn": [
+        4,
+        5
+      ],
+      "casualtyOn": [
+        6
+      ],
+      "dice": 1,
+      "attackDice": 2,
+      "musterable": true,
+      "locked": false,
+      "upkeepClass": "land"
+    },
+    "arquebusier": {
+      "name": "Arquebusier",
+      "domain": "land",
+      "cost": {
+        "rice": 2,
+        "money": 1
+      },
+      "hitsOn": [
+        4,
+        5
+      ],
+      "casualtyOn": [
+        5,
+        6
+      ],
+      "dice": 1,
+      "attackDice": 1,
+      "musterable": true,
+      "locked": true,
+      "upkeepClass": "land"
+    },
+    "ship": {
+      "name": "Ship",
+      "domain": "sea",
+      "cost": {
+        "rice": 0,
+        "money": 2
+      },
+      "hitsOn": [
+        4,
+        5
+      ],
+      "casualtyOn": [
+        6
+      ],
+      "dice": 1,
+      "attackDice": 1,
+      "musterable": true,
+      "locked": false,
+      "upkeepClass": "ship",
+      "capacity": 3
+    },
+    "daimyo": {
+      "name": "Daimyo",
+      "domain": "land",
+      "cost": {
+        "rice": 0,
+        "money": 0
+      },
+      "hitsOn": [],
+      "casualtyOn": [],
+      "dice": 0,
+      "attackDice": 0,
+      "musterable": false,
+      "locked": false,
+      "upkeepClass": "free",
+      "bonusDice": 2,
+      "rerolls": 1,
+      "bonusDiceAs": "samurai"
+    }
   },
-  "pieceLimits": { "ashigaru": 10, "samurai": 6, "cavalry": 4, "arquebusier": 4, "ship": 4, "daimyo": 1 },
-  "disbandOrder": ["ashigaru", "ship", "samurai", "arquebusier", "cavalry"]
+  "pieceLimits": {
+    "ashigaru": 10,
+    "samurai": 6,
+    "cavalry": 4,
+    "arquebusier": 4,
+    "ship": 4,
+    "daimyo": 1
+  },
+  "disbandOrder": [
+    "ashigaru",
+    "ship",
+    "samurai",
+    "arquebusier",
+    "cavalry"
+  ]
 }

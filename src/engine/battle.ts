@@ -1,0 +1,555 @@
+// Battle state machine (spec section 6).
+//
+//   support → roll (+ daimyo rerolls) → resolve (casualties) → rout (+ retreat) → finish
+//
+// Each stage may queue decisions; flow.advance() calls runBattle again once
+// they are answered. Tactic cards slot in between support and roll in M3.
+
+import { daimyoDice, defaultRerolls, outcome, unitDice } from './combat';
+import type { GameData } from './data';
+import { addUnits, countOf, ownersAt, removeUnits, totalCount, unitsAt } from './forces';
+import { areAllied, clanState } from './queries';
+import { rollD6, type RngHolder } from './rng';
+import {
+  ARMY,
+  EngineError,
+  NEUTRAL,
+  UNIT_TYPES,
+  type Battle,
+  type BattleUnitRef,
+  type ClanId,
+  type Die,
+  type GameState,
+  type Owner,
+  type Side,
+  type UnitCounts,
+  type UnitType,
+} from './types';
+import { addFallen, addTurmoil, betray, log, setController } from './util';
+
+const other = (side: Side): Side => (side === 'attacker' ? 'defender' : 'attacker');
+
+function ownerName(data: GameData, owner: Owner): string {
+  return owner === NEUTRAL ? 'The neutral garrison' : data.clans[owner].name;
+}
+
+function placeName(data: GameData, location: string): string {
+  return data.provinceById[location]?.name ?? data.seaZoneById[location]?.name ?? location;
+}
+
+function describe(units: UnitCounts, data: GameData): string {
+  return (
+    UNIT_TYPES.filter((t) => (units[t] ?? 0) > 0)
+      .map((t) => `${units[t]} ${data.units[t].name.toLowerCase()}`)
+      .join(', ') || 'no units'
+  );
+}
+
+export function currentBattle(state: GameState): Battle {
+  if (!state.battle) throw new EngineError('No battle is being fought');
+  return state.battle;
+}
+
+// ---- Starting a battle -----------------------------------------------------
+
+export function startBattle(
+  state: GameState,
+  data: GameData,
+  b: Pick<Battle, 'kind' | 'location' | 'attacker' | 'defender' | 'origin' | 'bySea' | 'army'>,
+): void {
+  state.battle = {
+    id: state.nextBattleId++,
+    ...b,
+    supporters: [],
+    stage: 'support',
+    dice: { attacker: [], defender: [] },
+    rerolled: { attacker: false, defender: false },
+    outcome: null,
+  };
+  state.step = 'battle';
+  log(
+    state,
+    data,
+    `Battle at ${placeName(data, b.location)}: ${data.clans[b.attacker].name} attacks with ${describe(b.army, data)}` +
+      `${b.bySea ? ' from the sea' : ''} against ${ownerName(data, b.defender).replace(/^The/, 'the')}.`,
+  );
+}
+
+/** Runs battle stages until a decision is needed (false) or the battle is over (true). */
+export function runBattle(state: GameState, data: GameData): boolean {
+  const b = currentBattle(state);
+  for (;;) {
+    if (state.pending.length > 0) return false;
+    switch (b.stage) {
+      case 'support':
+        askSupport(state, data, b);
+        b.stage = 'roll';
+        break;
+      case 'roll':
+        // TODO(M3): attacker and defender choose tactic cards before the roll.
+        roll(state, data, b);
+        b.stage = 'resolve';
+        break;
+      case 'resolve':
+        resolve(state, data, b);
+        b.stage = 'rout';
+        break;
+      case 'rout':
+        rout(state, data, b);
+        b.stage = 'finish';
+        break;
+      case 'finish':
+        finish(state, data, b);
+        return true;
+    }
+  }
+}
+
+// ---- Who is in the battle --------------------------------------------------
+
+/** A clan's ready units that could support a battle: adjacent provinces (no daimyo), and ships next to a coastal battle. */
+export function supportUnits(state: GameState, data: GameData, b: Battle, clan: ClanId): BattleUnitRef[] {
+  const refs: BattleUnitRef[] = [];
+  const add = (location: string, types: UnitType[]) => {
+    const ready = (state.provinces[location] ?? state.seaZones[location])?.forces[clan]?.ready;
+    for (const unit of types) {
+      const count = countOf(ready, unit);
+      if (count > 0) refs.push({ owner: clan, location, unit, routed: false, count });
+    }
+  };
+  if (b.kind === 'land') {
+    const def = data.provinceById[b.location];
+    const landTypes = UNIT_TYPES.filter((t) => data.units[t].domain === 'land' && t !== 'daimyo');
+    for (const n of def?.neighbors ?? []) add(n, landTypes);
+    for (const z of def?.seaZones ?? []) add(z, ['ship']);
+  } else if (data.rules.battle.navalSupport) {
+    for (const z of data.seaZoneById[b.location]?.neighbors ?? []) add(z, ['ship']);
+  }
+  return refs;
+}
+
+/** Clans that may declare support, and for which sides. Neutral garrisons get no support. */
+export function eligibleSupporters(state: GameState, data: GameData, b: Battle): { clan: ClanId; sides: Side[] }[] {
+  const sides: Side[] = b.defender === NEUTRAL ? ['attacker'] : ['attacker', 'defender'];
+  return state.order
+    .filter((c) => c !== b.attacker && c !== b.defender)
+    .filter((c) => supportUnits(state, data, b, c).length > 0)
+    .map((clan) => ({ clan, sides }));
+}
+
+/** Every unit on one side of the battle (casualty candidates). */
+export function sideUnits(state: GameState, data: GameData, b: Battle, side: Side): BattleUnitRef[] {
+  const refs: BattleUnitRef[] = [];
+  if (side === 'attacker') {
+    for (const unit of UNIT_TYPES) {
+      const count = countOf(b.army, unit);
+      if (count > 0) refs.push({ owner: b.attacker, location: ARMY, unit, routed: false, count });
+    }
+  } else {
+    const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
+    for (const routed of [false, true]) {
+      for (const unit of UNIT_TYPES) {
+        const count = countOf(routed ? f?.routed : f?.ready, unit);
+        if (count > 0) refs.push({ owner: b.defender, location: b.location, unit, routed, count });
+      }
+    }
+  }
+  for (const s of b.supporters) if (s.side === side) refs.push(...supportUnits(state, data, b, s.clan));
+  return refs;
+}
+
+/** The clan that makes a side's choices (null for a neutral garrison). */
+function mainClan(b: Battle, side: Side): ClanId | null {
+  if (side === 'attacker') return b.attacker;
+  return b.defender === NEUTRAL ? null : b.defender;
+}
+
+function hasReadyDaimyo(state: GameState, b: Battle, side: Side): boolean {
+  if (side === 'attacker') return countOf(b.army, 'daimyo') > 0;
+  if (b.defender === NEUTRAL) return false;
+  return countOf(state.provinces[b.location]?.forces[b.defender]?.ready, 'daimyo') > 0;
+}
+
+// ---- Support ---------------------------------------------------------------
+
+function askSupport(state: GameState, data: GameData, b: Battle): void {
+  for (const { clan, sides } of eligibleSupporters(state, data, b)) {
+    state.pending.push({ type: 'support', clan, battle: b.id, sides });
+  }
+}
+
+export function resolveSupport(state: GameState, data: GameData, clan: ClanId, sides: Side[], side: Side | null): void {
+  const b = currentBattle(state);
+  if (side === null) {
+    log(state, data, `${data.clans[clan].name} stays out of the battle.`);
+    return;
+  }
+  if (!sides.includes(side)) throw new EngineError(`${data.clans[clan].name} can't support the ${side}`);
+  const opposed = side === 'attacker' ? b.defender : b.attacker;
+  if (opposed !== NEUTRAL && areAllied(state, clan, opposed)) betray(state, data, clan, 'supported a battle against its ally');
+  b.supporters.push({ clan, side });
+  log(
+    state,
+    data,
+    `${data.clans[clan].name} supports the ${side} with ${supportUnits(state, data, b, clan)
+      .map((r) => `${r.count} ${r.unit}`)
+      .join(', ')}.`,
+  );
+}
+
+// ---- Dice ------------------------------------------------------------------
+
+interface RollGroup {
+  owner: Owner;
+  units: UnitCounts;
+  attacking: boolean;
+  daimyo: boolean;
+}
+
+function rollGroups(rng: RngHolder, data: GameData, groups: RollGroup[]): Die[] {
+  const dice: Die[] = [];
+  for (const g of groups) {
+    for (const unit of UNIT_TYPES) {
+      const n = countOf(g.units, unit) * unitDice(data, g.owner, unit, g.attacking);
+      for (let i = 0; i < n; i++) dice.push({ owner: g.owner, unit, face: rollD6(rng) });
+    }
+    if (g.daimyo) {
+      for (let i = 0; i < daimyoDice(data, g.owner); i++) dice.push({ owner: g.owner, unit: 'daimyo', face: rollD6(rng) });
+    }
+  }
+  return dice;
+}
+
+function sideGroups(state: GameState, data: GameData, b: Battle, side: Side): RollGroup[] {
+  const groups: RollGroup[] = [];
+  if (side === 'attacker') {
+    groups.push({ owner: b.attacker, units: b.army, attacking: true, daimyo: hasReadyDaimyo(state, b, side) });
+  } else {
+    const ready = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender]?.ready ?? {};
+    groups.push({ owner: b.defender, units: ready, attacking: false, daimyo: hasReadyDaimyo(state, b, side) });
+  }
+  for (const s of b.supporters) {
+    if (s.side !== side) continue;
+    const units: UnitCounts = {};
+    for (const r of supportUnits(state, data, b, s.clan)) units[r.unit] = (units[r.unit] ?? 0) + r.count;
+    groups.push({ owner: s.clan, units, attacking: false, daimyo: false });
+  }
+  return groups;
+}
+
+function faces(dice: Die[]): string {
+  return dice.length ? dice.map((d) => d.face).join(' ') : 'no dice';
+}
+
+function roll(state: GameState, data: GameData, b: Battle): void {
+  for (const side of ['attacker', 'defender'] as Side[]) {
+    b.dice[side] = rollGroups(state, data, sideGroups(state, data, b, side));
+    log(state, data, `${side === 'attacker' ? 'Attacker' : 'Defender'} rolls ${b.dice[side].length} dice: ${faces(b.dice[side])}.`);
+  }
+  for (const side of ['attacker', 'defender'] as Side[]) {
+    const clan = mainClan(b, side);
+    if (clan && hasReadyDaimyo(state, b, side)) state.pending.push({ type: 'reroll', clan, battle: b.id, side });
+  }
+}
+
+export function resolveReroll(state: GameState, data: GameData, clan: ClanId, side: Side, indices: number[]): void {
+  const b = currentBattle(state);
+  if (b.rerolled[side]) throw new EngineError('This side has already rerolled');
+  const dice = b.dice[side];
+  const unique = new Set(indices);
+  if (unique.size !== indices.length || indices.some((i) => !Number.isInteger(i) || i < 0 || i >= dice.length)) {
+    throw new EngineError('Reroll indices must be distinct dice of your side');
+  }
+  b.rerolled[side] = true;
+  if (indices.length === 0) {
+    log(state, data, `${data.clans[clan].name} keeps the dice.`);
+    return;
+  }
+  for (const i of indices) (dice[i] as Die).face = rollD6(state);
+  log(state, data, `${data.clans[clan].name}'s daimyo rerolls ${indices.length} dice: now ${faces(dice)}.`);
+}
+
+// ---- Casualties ------------------------------------------------------------
+
+function castleCancel(state: GameState, data: GameData, b: Battle): number {
+  if (b.kind !== 'land' || !data.provinceById[b.location]?.castle) return 0;
+  const prov = state.provinces[b.location];
+  // The castle defends whoever holds it; defenders always control the province they stand in.
+  // TODO(M3): Stone Walls, Mountain Fortress and Hold the Castle add to this.
+  return prov && prov.controller === b.defender ? prov.fortify : 0;
+}
+
+function resolve(state: GameState, data: GameData, b: Battle): void {
+  const castle = castleCancel(state, data, b);
+  b.outcome = outcome(data, b.dice, castle);
+  const o = b.outcome;
+  log(
+    state,
+    data,
+    `Score: attacker ${o.score.attacker}, defender ${o.score.defender}${castle ? ` (castle cancels ${castle})` : ''}. ` +
+      `Casualties: ${o.kills.attacker} on the defender, ${o.kills.defender} on the attacker.`,
+  );
+  // Both sides take casualties at once, from the dice as rolled.
+  for (const side of ['attacker', 'defender'] as Side[]) {
+    const count = o.kills[other(side)];
+    if (count === 0) continue;
+    const refs = sideUnits(state, data, b, side);
+    const clan = mainClan(b, side);
+    const forced = forcedCasualties(refs, count);
+    if (forced || !clan) {
+      applyCasualties(state, data, b, side, forced ?? defaultCasualties(refs, count, data));
+    } else {
+      state.pending.push({ type: 'casualties', clan, battle: b.id, side, count });
+    }
+  }
+}
+
+/** The only possible pick, if there's just one (everything dies, or only one kind of unit can). */
+function forcedCasualties(refs: BattleUnitRef[], count: number): BattleUnitRef[] | null {
+  const nonDaimyo = refs.filter((r) => r.unit !== 'daimyo');
+  const total = nonDaimyo.reduce((n, r) => n + r.count, 0);
+  if (count >= total) {
+    const extra = count - total;
+    const daimyo = refs.filter((r) => r.unit === 'daimyo').map((r) => ({ ...r, count: Math.min(r.count, extra) }));
+    return [...nonDaimyo, ...daimyo.filter((r) => r.count > 0)];
+  }
+  if (nonDaimyo.length === 1) return [{ ...(nonDaimyo[0] as BattleUnitRef), count }];
+  return null;
+}
+
+/** Default pick: cheapest first, routed before ready, the daimyo last. */
+export function defaultCasualties(refs: BattleUnitRef[], count: number, data: GameData): BattleUnitRef[] {
+  const cost = (r: BattleUnitRef) =>
+    r.unit === 'daimyo' ? Infinity : data.units[r.unit].cost.rice + data.units[r.unit].cost.money;
+  const sorted = [...refs].sort((a, b) => cost(a) - cost(b) || Number(b.routed) - Number(a.routed));
+  const picks: BattleUnitRef[] = [];
+  let left = count;
+  for (const r of sorted) {
+    if (left === 0) break;
+    const take = Math.min(left, r.count);
+    picks.push({ ...r, count: take });
+    left -= take;
+  }
+  return picks;
+}
+
+export function resolveCasualties(state: GameState, data: GameData, side: Side, count: number, picks: BattleUnitRef[]): void {
+  applyCasualties(state, data, currentBattle(state), side, picks, count);
+}
+
+function sameRef(a: BattleUnitRef, b: BattleUnitRef): boolean {
+  return a.owner === b.owner && a.location === b.location && a.unit === b.unit && a.routed === b.routed;
+}
+
+function applyCasualties(
+  state: GameState,
+  data: GameData,
+  b: Battle,
+  side: Side,
+  picks: BattleUnitRef[],
+  expected?: number,
+): void {
+  const refs = sideUnits(state, data, b, side);
+  const available = refs.reduce((n, r) => n + r.count, 0);
+  if (expected !== undefined) {
+    const need = Math.min(expected, available);
+    const got = picks.reduce((n, p) => n + p.count, 0);
+    if (got !== need) throw new EngineError(`Choose exactly ${need} casualties (got ${got})`);
+    const left = refs.map((r) => ({ ...r }));
+    for (const p of picks) {
+      if (!Number.isInteger(p.count) || p.count <= 0) throw new EngineError('Casualty counts must be positive integers');
+      const r = left.find((x) => sameRef(x, p));
+      if (!r || r.count < p.count) throw new EngineError(`No ${p.count} ${p.unit} of ${p.owner} at ${p.location} in this battle`);
+      r.count -= p.count;
+    }
+    const daimyoPicked = picks.some((p) => p.unit === 'daimyo');
+    const othersLeft = left.some((r) => r.unit !== 'daimyo' && r.count > 0);
+    if (daimyoPicked && othersLeft) throw new EngineError('The daimyo can only fall when he is the last unit of his side');
+  }
+  for (const p of picks) destroy(state, data, b, p);
+}
+
+/** Destroy units in a battle: to the Fallen pile; a daimyo is killed. */
+function destroy(state: GameState, data: GameData, b: Battle, r: BattleUnitRef): void {
+  if (r.count <= 0) return;
+  if (r.location === ARMY) {
+    const left = countOf(b.army, r.unit) - r.count;
+    if (left < 0) throw new EngineError(`The army has no ${r.count} ${r.unit}`);
+    if (left === 0) delete b.army[r.unit];
+    else b.army[r.unit] = left;
+  } else {
+    removeUnits(state, r.location, r.owner, r.unit, r.count, r.routed);
+  }
+  log(state, data, `${ownerName(data, r.owner)} loses ${r.count} ${data.units[r.unit].name.toLowerCase()}.`);
+  if (r.unit === 'daimyo' && r.owner !== NEUTRAL) killDaimyo(state, data, r.owner);
+  else addFallen(state, data, r.owner, r.unit, r.count);
+}
+
+function killDaimyo(state: GameState, data: GameData, clan: ClanId): void {
+  clanState(state, clan).daimyoAwaitingReturn = true;
+  log(state, data, `${data.clans[clan].name}'s daimyo is killed! He returns next Spring.`);
+  addTurmoil(state, data, data.rules.turmoil.daimyoKilled, 'a daimyo was killed');
+}
+
+// ---- Rout and retreat ------------------------------------------------------
+
+/** Where a defeated defender's units may retreat. */
+export function retreatOptions(state: GameState, data: GameData, b: Battle, clan: ClanId): string[] {
+  if (b.kind === 'land') {
+    return (data.provinceById[b.location]?.neighbors ?? []).filter((n) => {
+      const owners = ownersAt(state, n);
+      if (owners.some((o) => o !== clan)) return false;
+      return owners.length === 0 || state.provinces[n]?.controller === clan;
+    });
+  }
+  return (data.seaZoneById[b.location]?.neighbors ?? []).filter((z) =>
+    ownersAt(state, z).every((o) => o === clan || (o !== NEUTRAL && areAllied(state, clan, o))),
+  );
+}
+
+function routInPlace(state: GameState, data: GameData, b: Battle, clan: ClanId): void {
+  for (const r of supportUnits(state, data, b, clan)) {
+    removeUnits(state, r.location, clan, r.unit, r.count);
+    addUnits(state, r.location, clan, { [r.unit]: r.count }, true);
+  }
+}
+
+function rout(state: GameState, data: GameData, b: Battle): void {
+  const o = b.outcome as NonNullable<Battle['outcome']>;
+  const loser = other(o.winner);
+  log(
+    state,
+    data,
+    `${o.winner === 'attacker' ? data.clans[b.attacker].name : ownerName(data, b.defender)} wins the battle${
+      o.score.attacker === o.score.defender ? ' (ties go to the defender)' : ''
+    }.`,
+  );
+  for (const s of b.supporters) if (s.side === loser) routInPlace(state, data, b, s.clan);
+
+  if (loser === 'attacker') {
+    if (totalCount(b.army) > 0) {
+      addUnits(state, b.origin, b.attacker, b.army, true);
+      log(state, data, `${data.clans[b.attacker].name}'s army falls back, routed, to ${placeName(data, b.origin)}.`);
+    }
+    b.army = {};
+    return;
+  }
+
+  // The defender lost: routed units are destroyed, the rest are routed and retreat.
+  const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
+  for (const unit of UNIT_TYPES) {
+    const n = countOf(f?.routed, unit);
+    if (n > 0) destroy(state, data, b, { owner: b.defender, location: b.location, unit, routed: true, count: n });
+  }
+  if (unitsAt(state, b.location, b.defender) === 0) return;
+  if (b.defender === NEUTRAL) {
+    if (data.rules.battle.neutralLosersDestroyed) destroyAll(state, data, b);
+    return;
+  }
+  const options = retreatOptions(state, data, b, b.defender);
+  if (options.length === 0) {
+    log(state, data, `${data.clans[b.defender].name} has nowhere to retreat.`);
+    destroyAll(state, data, b);
+  } else if (options.length === 1) {
+    retreat(state, data, b, b.defender, options[0] as string);
+  } else {
+    state.pending.push({ type: 'retreat', clan: b.defender, battle: b.id, options });
+  }
+}
+
+function destroyAll(state: GameState, data: GameData, b: Battle): void {
+  const ready = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender]?.ready ?? {};
+  // Daimyo last, so his death is logged after his army's.
+  const order = [...UNIT_TYPES.filter((t) => t !== 'daimyo'), 'daimyo' as const];
+  for (const unit of order) {
+    const n = countOf(ready, unit);
+    if (n > 0) destroy(state, data, b, { owner: b.defender, location: b.location, unit, routed: false, count: n });
+  }
+}
+
+export function resolveRetreat(state: GameState, data: GameData, clan: ClanId, options: string[], to: string): void {
+  if (!options.includes(to)) throw new EngineError(`Can't retreat to ${to}`);
+  retreat(state, data, currentBattle(state), clan, to);
+}
+
+function retreat(state: GameState, data: GameData, b: Battle, clan: ClanId, to: string): void {
+  const ready = { ...((state.provinces[b.location] ?? state.seaZones[b.location])?.forces[clan]?.ready ?? {}) };
+  for (const unit of UNIT_TYPES) {
+    const n = countOf(ready, unit);
+    if (n > 0) removeUnits(state, b.location, clan, unit, n);
+  }
+  addUnits(state, to, clan, ready, true);
+  log(state, data, `${data.clans[clan].name} retreats, routed, to ${placeName(data, to)}.`);
+  if (b.kind === 'land' && data.rules.battle.retreatTakesControl && ownersAt(state, to).length === 1) {
+    setController(state, data, to, clan);
+  }
+}
+
+function finish(state: GameState, data: GameData, b: Battle): void {
+  const o = b.outcome as NonNullable<Battle['outcome']>;
+  if (o.winner === 'attacker' && totalCount(b.army) > 0) {
+    addUnits(state, b.location, b.attacker, b.army);
+    if (b.kind === 'land') setController(state, data, b.location, b.attacker);
+  }
+  // TODO(M3): Proven in Battle / Humble the Mighty track battles won.
+  state.battle = null;
+}
+
+// ---- Odds ------------------------------------------------------------------
+
+export interface BattleEstimate {
+  /** Fraction of simulated battles the attacker wins. */
+  attackerWins: number;
+  /** Average casualties inflicted on each side. */
+  attackerLosses: number;
+  defenderLosses: number;
+  samples: number;
+}
+
+/**
+ * Estimated odds for an attack, from known information only: no supporters,
+ * no hidden tactics; daimyo rerolls take the default (misses). Does not
+ * change the game's RNG.
+ */
+export function estimateBattle(
+  state: GameState,
+  data: GameData,
+  attack: { attacker: ClanId; location: string; army: UnitCounts },
+  samples = data.rules.battle.oddsSamples,
+): BattleEstimate {
+  const kind = data.provinceById[attack.location] ? 'land' : 'naval';
+  const forces = (state.provinces[attack.location] ?? state.seaZones[attack.location])?.forces ?? {};
+  const defender = (Object.keys(forces) as Owner[]).find((o) => o !== attack.attacker) ?? NEUTRAL;
+  const b: Battle = {
+    id: 0,
+    kind,
+    location: attack.location,
+    attacker: attack.attacker,
+    defender,
+    origin: attack.location,
+    bySea: false,
+    army: attack.army,
+    supporters: [],
+    stage: 'roll',
+    dice: { attacker: [], defender: [] },
+    rerolled: { attacker: false, defender: false },
+    outcome: null,
+  };
+  const groups = { attacker: sideGroups(state, data, b, 'attacker'), defender: sideGroups(state, data, b, 'defender') };
+  const castle = castleCancel(state, data, b);
+  const rng: RngHolder = { rng: (state.rng ^ 0x5bd1e995) >>> 0 };
+  let wins = 0;
+  let aLoss = 0;
+  let dLoss = 0;
+  for (let i = 0; i < samples; i++) {
+    const dice = { attacker: rollGroups(rng, data, groups.attacker), defender: rollGroups(rng, data, groups.defender) };
+    for (const side of ['attacker', 'defender'] as Side[]) {
+      if (groups[side][0]?.daimyo) for (const j of defaultRerolls(data, dice[side])) (dice[side][j] as Die).face = rollD6(rng);
+    }
+    const o = outcome(data, dice, castle);
+    if (o.winner === 'attacker') wins++;
+    aLoss += o.kills.defender;
+    dLoss += o.kills.attacker;
+  }
+  return { attackerWins: wins / samples, attackerLosses: aLoss / samples, defenderLosses: dLoss / samples, samples };
+}

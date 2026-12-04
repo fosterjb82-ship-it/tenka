@@ -6,11 +6,13 @@
 // advance() runs automatic steps until the engine needs input: a pending
 // decision, a clan's action, or the end of the game.
 
+import { runBattle } from './battle';
 import type { GameData } from './data';
-import { removeUnits, standUpAll } from './forces';
+import { addUnits, removeUnits, standUpAll } from './forces';
 import {
   activeClan,
   clanState,
+  controlledCastles,
   currentSeason,
   harvestIncome,
   kyotoHolder,
@@ -32,7 +34,16 @@ const STEPS: Record<Exclude<Step, 'actions' | 'gameOver'>, StepHandler> = {
   winterTurmoil,
   alliances,
   seasonEnd,
+  battle,
 };
+
+/** A battle in progress; when it ends, the attacker's turn ends. */
+function battle(state: GameState, data: GameData): void {
+  if (runBattle(state, data)) {
+    state.step = 'actions';
+    endTurn(state, data);
+  }
+}
 
 export function advance(state: GameState, data: GameData): void {
   for (let guard = 0; guard < 10_000; guard++) {
@@ -52,13 +63,30 @@ function seasonStart(state: GameState, data: GameData): void {
 
   standUpAll(state);
   for (const id of state.seats) clanState(state, id).soldRiceThisSeason = false;
-  // TODO(M2): a killed daimyo returns at the home castle in Spring.
+  if (season === 'spring') for (const id of state.seats) returnDaimyo(state, data, id);
 
   const n = state.seats.length;
   state.order = Array.from({ length: n }, (_, i) => state.seats[(state.firstSeat + i) % n] as ClanId);
   state.round = 0;
   state.turnIndex = 0;
   state.step = 'kyotoChoice';
+}
+
+/** A killed daimyo returns in Spring: at home, else at another castle the clan holds, else the clan is out of the race. */
+function returnDaimyo(state: GameState, data: GameData, clan: ClanId): void {
+  const c = clanState(state, clan);
+  if (!c.daimyoAwaitingReturn) return;
+  c.daimyoAwaitingReturn = false;
+  const home = data.clans[clan].home;
+  const castles = controlledCastles(state, clan, data);
+  const at = castles.includes(home) ? home : castles[0];
+  if (!at) {
+    c.outOfKyotoRace = true;
+    log(state, data, `${data.clans[clan].name} holds no castle: its daimyo can't return. Out of the race for Kyoto.`);
+    return;
+  }
+  addUnits(state, at, clan, { daimyo: 1 });
+  log(state, data, `${data.clans[clan].name}'s daimyo returns at ${data.provinceById[at]?.name}.`);
 }
 
 function kyotoChoice(state: GameState, data: GameData): void {

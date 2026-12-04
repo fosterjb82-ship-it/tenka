@@ -14,7 +14,7 @@ npm install
 npm run dev        # app (M1: engine preview page only)
 npm test           # unit tests
 npm run typecheck
-npm run sim -- 20 6 1   # headless games: [games] [clans] [first seed]
+npm run sim -- 20 6 1   # headless games: [games] [clans] [first seed] [--no-neutral-turmoil]
 ```
 
 ## Layout
@@ -32,16 +32,41 @@ tests/         Vitest suites
 
 - `GameState` is one plain JSON object. Change it only through `applyAction(state, action)`, which returns a new state and never mutates its input.
 - All randomness comes from the seeded RNG stored in the state, so a game replays exactly from its seed and action list.
-- When the engine needs a choice mid-flow (e.g. upkeep disbanding, the Kyoto holder going first) it puts a `Decision` in `state.pending`; the next action must answer it.
+- When the engine needs a choice mid-flow (upkeep disbanding, the Kyoto holder going first, battle support, daimyo rerolls, casualties, retreats) it puts a `Decision` in `state.pending`; the next action must answer it. `defaultResponse(state)` gives a sensible answer to any of them.
+- `estimateBattle(state, data, attack)` gives the odds the battle screen shows (500 simulated battles, no hidden information).
 - Rules code never checks whether a clan is human or AI.
 - Numbers live in `data/rules.json`, not in code.
+
+## Demo rule defaults (spec gaps)
+
+Where the spec leaves a rule open, the engine uses these defaults. Most can be switched in `data/rules.json`.
+
+| Rule | Default |
+|---|---|
+| Neutral castle fortify level | 1 |
+| Difficulty income multiplier | applies to all Harvest income, rounded down |
+| Tie after provinces, castles and money | earliest seat wins |
+| Can't pay upkeep | remove exactly the shortfall |
+| Guard-cancelled casualty | still scores as a plain hit, but kills nobody (`battle.guardCancelsScore`) |
+| Castle cancelling | plain hits first, then casualties (`battle.castleCancelsCasualties`) |
+| Daimyo bonus dice | roll like samurai |
+| Who picks casualties | the attacker or defender picks for its whole side, supporters' units included |
+| Defeated neutral garrison | destroyed (`battle.neutralLosersDestroyed`) |
+| Retreat into an empty province | takes control (`battle.retreatTakesControl`) |
+| Beaten Sea March landing | falls back, routed, to the province it sailed from |
+| Naval battles | no support (`battle.navalSupport`) |
+| Ships of different clans | may share a zone (Oda and Tokugawa start in S4); a Naval Move into enemy ships starts a battle |
+| Marching into an ally's province | betrayal, then battle |
+| Taking a neutral castle | counts as changing hands for turmoil (`turmoil.neutralCastleCounts`) |
+| Fallen pile at 6 | the whole pile returns to the pools; neutral units don't count |
+| Daimyo with home lost | returns at the clan's first castle in map order |
 
 ## Milestones
 
 | # | Milestone | Status |
 |---|---|---|
 | M1 | Engine core: state, setup, map, seasons/months, turn order, Harvest, Upkeep | Done |
-| M2 | Movement and battles | |
+| M2 | Movement and battles | Done |
 | M3 | Cards and eras | |
 | M4 | Board UI | |
 | M5 | AI and headless simulation | |

@@ -1,47 +1,82 @@
 {
   "actionsPerSeason": 3,
-  "seasons": ["spring", "summer", "autumn", "winter"],
-  "actionSeasons": ["spring", "summer", "autumn"],
-
+  "seasons": [
+    "spring",
+    "summer",
+    "autumn",
+    "winter"
+  ],
+  "actionSeasons": [
+    "spring",
+    "summer",
+    "autumn"
+  ],
   "start": {
     "rice": 3,
     "money": 2,
     "homeFortify": 1,
-    "homeUnits": { "daimyo": 1, "samurai": 2, "ashigaru": 3 },
-    "portBonus": { "ship": 1 },
-    "noPortBonus": { "cavalry": 1 }
+    "homeUnits": {
+      "daimyo": 1,
+      "samurai": 2,
+      "ashigaru": 3
+    },
+    "portBonus": {
+      "ship": 1
+    },
+    "noPortBonus": {
+      "cavalry": 1
+    }
   },
   "neutral": {
-    "castleGarrison": { "ashigaru": 2 },
-    "kyotoGarrison": { "ashigaru": 3 },
-    "unusedHomeGarrison": { "ashigaru": 3 },
+    "castleGarrison": {
+      "ashigaru": 2
+    },
+    "kyotoGarrison": {
+      "ashigaru": 3
+    },
+    "unusedHomeGarrison": {
+      "ashigaru": 3
+    },
     "castleFortify": 1
   },
-
   "economy": {
-    "sellRice": { "rice": 2, "money": 1, "perSeason": 1 },
+    "sellRice": {
+      "rice": 2,
+      "money": 1,
+      "perSeason": 1
+    },
     "restRice": 1,
     "fortifyCost": 3,
     "fortifyMax": 3,
     "musterBase": 1
   },
   "harvest": {
-    "tradeZones": ["S2", "S3", "S9"],
+    "tradeZones": [
+      "S2",
+      "S3",
+      "S9"
+    ],
     "tradeIncome": 2,
-    "allianceIncome": { "rice": 1, "money": 1 },
-    "tokugawaAllianceIncome": { "rice": 2, "money": 2 },
+    "allianceIncome": {
+      "rice": 1,
+      "money": 1
+    },
+    "tokugawaAllianceIncome": {
+      "rice": 2,
+      "money": 2
+    },
     "difficultyRounding": "floor"
   },
   "upkeep": {
     "landUnitsPerRice": 2,
     "shipsPerMoney": 2
   },
-
   "turmoil": {
     "max": 12,
     "winter": 1,
     "castleChange": 1,
     "kyotoChange": 2,
+    "neutralCastleCounts": true,
     "fallenPileSize": 6,
     "fallenPile": 1,
     "daimyoKilled": 2,
@@ -53,13 +88,44 @@
     "kyoto": "kyoto",
     "dominationProvinces": 12
   },
-
-  "draft": { "dealt": 8, "kept": 6, "passDirection": { "1": "left", "2": "right", "3": "left" }, "carryOver": 1 },
-  "market": { "slots": 6, "entryPrice": 3, "dropPerSeason": 1, "minPrice": 1, "sakaiProvince": "settsu", "sakaiDiscount": 1 },
-
+  "draft": {
+    "dealt": 8,
+    "kept": 6,
+    "passDirection": {
+      "1": "left",
+      "2": "right",
+      "3": "left"
+    },
+    "carryOver": 1
+  },
+  "market": {
+    "slots": 6,
+    "entryPrice": 3,
+    "dropPerSeason": 1,
+    "minPrice": 1,
+    "sakaiProvince": "settsu",
+    "sakaiDiscount": 1
+  },
   "difficulty": {
-    "easy":   { "income": 0.75, "noise": "high" },
-    "normal": { "income": 1.0,  "noise": "low" },
-    "hard":   { "income": 1.25, "noise": "none" }
+    "easy": {
+      "income": 0.75,
+      "noise": "high"
+    },
+    "normal": {
+      "income": 1.0,
+      "noise": "low"
+    },
+    "hard": {
+      "income": 1.25,
+      "noise": "none"
+    }
+  },
+  "battle": {
+    "guardCancelsScore": false,
+    "castleCancelsCasualties": true,
+    "oddsSamples": 500,
+    "navalSupport": false,
+    "neutralLosersDestroyed": true,
+    "retreatTakesControl": true
   }
 }

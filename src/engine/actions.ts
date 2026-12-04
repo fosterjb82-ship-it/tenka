@@ -4,7 +4,9 @@
 
 import { defaultData, type GameData } from './data';
 import { addUnits, poolRemaining, totalCount } from './forces';
+import { resolveCasualties, resolveReroll, resolveRetreat, resolveSupport } from './battle';
 import { advance, endTurn, resolveDisband, resolveKyotoFirst } from './flow';
+import { march, navalMove, seaMarch } from './movement';
 import { activeClan, clanState } from './queries';
 import { EngineError, UNIT_TYPES, type Action, type ClanId, type GameState, type UnitCounts } from './types';
 import { log } from './util';
@@ -37,14 +39,22 @@ function apply(s: GameState, action: Action, data: GameData): void {
   const decision = s.pending[0];
 
   // Answers to pending decisions.
-  if (action.type === 'kyotoFirst' || action.type === 'disband') {
+  if (DECISION_ACTIONS.has(action.type)) {
     if (!decision || decision.type !== action.type || decision.clan !== action.clan) {
       throw new EngineError(`No ${action.type} decision is waiting on ${action.clan}`);
     }
-    if (action.type === 'kyotoFirst') {
+    if (action.type === 'kyotoFirst' && decision.type === 'kyotoFirst') {
       resolveKyotoFirst(s, data, action.clan, action.goFirst);
-    } else if (decision.type === 'disband') {
+    } else if (action.type === 'disband' && decision.type === 'disband') {
       resolveDisband(s, data, action.clan, decision, action.removals);
+    } else if (action.type === 'support' && decision.type === 'support') {
+      resolveSupport(s, data, action.clan, decision.sides, action.side);
+    } else if (action.type === 'reroll' && decision.type === 'reroll') {
+      resolveReroll(s, data, action.clan, decision.side, action.dice);
+    } else if (action.type === 'casualties' && decision.type === 'casualties') {
+      resolveCasualties(s, data, decision.side, decision.count, action.picks);
+    } else if (action.type === 'retreat' && decision.type === 'retreat') {
+      resolveRetreat(s, data, action.clan, decision.options, action.to);
     }
     s.pending.shift();
     return;
@@ -69,6 +79,22 @@ function apply(s: GameState, action: Action, data: GameData): void {
     case 'fortify':
       fortify(s, data, action.clan, action.province);
       break;
+    case 'march':
+      if (march(s, data, action)) return; // the turn ends when the battle does
+      break;
+    case 'seaMarch':
+      if (seaMarch(s, data, action)) return;
+      break;
+    case 'navalMove':
+      if (navalMove(s, data, action)) return;
+      break;
+    case 'kyotoFirst':
+    case 'disband':
+    case 'support':
+    case 'reroll':
+    case 'casualties':
+    case 'retreat':
+      throw new EngineError(`No ${action.type} decision is waiting`);
     default: {
       const never: never = action;
       throw new EngineError(`Unknown action ${(never as Action).type}`);
@@ -76,6 +102,8 @@ function apply(s: GameState, action: Action, data: GameData): void {
   }
   endTurn(s, data);
 }
+
+const DECISION_ACTIONS = new Set<Action['type']>(['kyotoFirst', 'disband', 'support', 'reroll', 'casualties', 'retreat']);
 
 function name(data: GameData, clan: ClanId): string {
   return data.clans[clan].name;
@@ -165,3 +193,4 @@ function fortify(s: GameState, data: GameData, clan: ClanId, province: string): 
   prov.fortify++;
   log(s, data, `${name(data, clan)} fortifies ${def.name} to level ${prov.fortify}.`);
 }
+

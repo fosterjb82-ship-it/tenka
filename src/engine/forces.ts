@@ -106,10 +106,11 @@ export function clanUnitTotals(state: GameState, clan: ClanId): Record<UnitType,
   return totals;
 }
 
-/** Pieces left in a clan's pool (limit minus pieces on the board). */
+/** Pieces left in a clan's pool (limit minus pieces on the board and on the Fallen pile). */
 export function poolRemaining(state: GameState, clan: ClanId, data: GameData): Record<UnitType, number> {
   const onBoard = clanUnitTotals(state, clan);
+  const fallen = state.fallen[clan];
   const pool = {} as Record<UnitType, number>;
-  for (const t of UNIT_TYPES) pool[t] = Math.max(0, data.pieceLimits[t] - onBoard[t]);
+  for (const t of UNIT_TYPES) pool[t] = Math.max(0, data.pieceLimits[t] - onBoard[t] - countOf(fallen, t));
   return pool;
 }

@@ -68,12 +68,69 @@ export type Step =
   | 'winterTurmoil'
   | 'alliances'
   | 'seasonEnd'
+  | 'battle'
   | 'gameOver';
 
 /** A choice the engine is waiting on before the game can continue. */
 export type Decision =
   | { type: 'kyotoFirst'; clan: ClanId }
-  | { type: 'disband'; clan: ClanId; landUnits: number; ships: number };
+  | { type: 'disband'; clan: ClanId; landUnits: number; ships: number }
+  | { type: 'support'; clan: ClanId; battle: number; sides: Side[] }
+  | { type: 'reroll'; clan: ClanId; battle: number; side: Side }
+  | { type: 'casualties'; clan: ClanId; battle: number; side: Side; count: number }
+  | { type: 'retreat'; clan: ClanId; battle: number; options: string[] };
+
+// ---- Battles ---------------------------------------------------------------
+
+export type Side = 'attacker' | 'defender';
+
+/** Where the attacking army is held while a battle is fought. */
+export const ARMY = 'army' as const;
+
+/** One die in a battle. */
+export interface Die {
+  owner: Owner;
+  /** The unit that rolled it ('daimyo' for a daimyo's bonus dice). */
+  unit: UnitType;
+  face: number;
+}
+
+/** Units taking part in a battle, by owner, place and type. */
+export interface BattleUnitRef {
+  owner: Owner;
+  /** Province or sea zone id, or ARMY for the attacking army. */
+  location: string;
+  unit: UnitType;
+  routed: boolean;
+  count: number;
+}
+
+export interface BattleOutcome {
+  /** Hits + casualties after guards and castle, per side. */
+  score: Record<Side, number>;
+  /** Uncancelled casualties each side inflicts on the other. */
+  kills: Record<Side, number>;
+  winner: Side;
+}
+
+export interface Battle {
+  id: number;
+  kind: 'land' | 'naval';
+  /** Province (land) or sea zone (naval) being fought over. */
+  location: string;
+  attacker: ClanId;
+  defender: Owner;
+  /** Where the attacking army came from (it returns there, routed, if it loses). */
+  origin: string;
+  bySea: boolean;
+  /** The attacking army, held off the board until the battle ends. */
+  army: UnitCounts;
+  supporters: { clan: ClanId; side: Side }[];
+  stage: 'support' | 'roll' | 'resolve' | 'rout' | 'finish';
+  dice: Record<Side, Die[]>;
+  rerolled: Record<Side, boolean>;
+  outcome: BattleOutcome | null;
+}
 
 export interface LogEntry {
   year: number;
@@ -119,8 +176,10 @@ export interface GameState {
   turmoil: number;
   /** Turmoil hit the max this season: the era ends when the season ends. */
   eraEnding: boolean;
-  /** Destroyed units on the Fallen pile (turmoil trigger, M2). */
-  fallen: number;
+  /** Destroyed units waiting on the Fallen pile; they rejoin their pools when it empties. */
+  fallen: Partial<Record<ClanId, UnitCounts>>;
+  battle: Battle | null;
+  nextBattleId: number;
 
   pending: Decision[];
   winner: Victory | null;
@@ -135,7 +194,18 @@ export type Action =
   | { type: 'fortify'; clan: ClanId; province: string }
   | { type: 'sellRice'; clan: ClanId; money: number }
   | { type: 'kyotoFirst'; clan: ClanId; goFirst: boolean }
-  | { type: 'disband'; clan: ClanId; removals: Removal[] };
+  | { type: 'disband'; clan: ClanId; removals: Removal[] }
+  /** Land units to an adjacent province. `via`: Takeda cavalry's second step. */
+  | { type: 'march'; clan: ClanId; from: string; to: string; units: UnitCounts; via?: string }
+  /** Land units through a chain of sea zones holding your ships. */
+  | { type: 'seaMarch'; clan: ClanId; from: string; path: string[]; to: string; units: UnitCounts }
+  | { type: 'navalMove'; clan: ClanId; from: string; to: string; ships: number }
+  /** Answer to a support decision: a side, or null to stay out. */
+  | { type: 'support'; clan: ClanId; side: Side | null }
+  /** Daimyo reroll: indices into your side's dice ([] to keep them all). */
+  | { type: 'reroll'; clan: ClanId; dice: number[] }
+  | { type: 'casualties'; clan: ClanId; picks: BattleUnitRef[] }
+  | { type: 'retreat'; clan: ClanId; to: string };
 
 export interface Removal {
   /** Province id or sea zone id. */

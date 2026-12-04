@@ -118,7 +118,7 @@ describe('upkeep', () => {
       expect(unitsAt(done, 'owari', 'oda', 'samurai')).toBe(1);
       expect(done.clans.oda).toMatchObject({ rice: 0, money: 0 });
       expect(done).toMatchObject({ year: 2, seasonIndex: 0, turmoil: 1, step: 'actions' });
-      expect(done.fallen).toBe(0); // disbanded units don't go to the Fallen pile
+      expect(done.fallen).toEqual({}); // disbanded units don't go to the Fallen pile
     });
 
     it('defaults to the cheapest units', () => {
