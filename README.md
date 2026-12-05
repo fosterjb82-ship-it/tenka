@@ -26,6 +26,7 @@ data/          map.json, clans.json, units.json, rules.json (all tunables),
                cards.era1-3.json, cards.clan.json, events.json
 src/engine/    rules engine: pure TypeScript, no UI imports
 src/ui/        React UI (board, panels, modals, menu)
+src/ui/audio/  synthesized music and sound effects (Web Audio, no audio files)
 src/ai/        AI players (ai.ts: one pure function from state to action)
 scripts/       headless simulation
 tests/         Vitest suites
@@ -51,6 +52,7 @@ Pick a clan, the number of AI opponents and a difficulty, then Begin.
 - **Alliances:** click *ally?* next to a clan in the table to propose (your action). You'll be asked in Winter whether to stay allied.
 - **Decisions:** support, tactics, daimyo rerolls, casualties, retreats, upkeep, draft picks and alliance offers appear as dialogs when they're yours.
 - **Board:** chips show units (D daimyo, S samurai, A ashigaru, C cavalry, Q arquebusiers, ⛵ ships); dashed chips with ↯ are routed. Dark squares are castle fortify levels. Hover for details.
+- **Sound:** music and effects start on your first click. *♪ Music* and *🔊 Sounds* (with volume sliders) are in the sidebar and on the menu; the settings are remembered.
 - The game autosaves in the browser (Continue on the menu); Save/Load file and Export log are at the bottom of the sidebar.
 
 ## AI
@@ -68,6 +70,14 @@ Pick a clan, the number of AI opponents and a difficulty, then Begin.
 | Hard | ×1.25 | no noise, attacks at 60%+, 250 simulated battles; knows when the game is about to end (final era with turmoil near the cap, or the last year) and then holds or storms Kyoto at almost any odds |
 
 Simulation (`npm run sim`): 360 six-clan games with easy, normal and hard seats rotated: Hard wins 39%, Normal 32%, Easy 29%. With all-Normal tables no clan wins more than 25% (240 games: Oda 21%, Shimazu 21%, Tokugawa 16%, Mōri 15%, Uesugi 15%, Takeda 12%); games last about 3 years and 49 battles, and most are won by holding Kyoto at the end.
+
+## Sound
+
+Everything is synthesized in the browser with the Web Audio API (`src/ui/audio/`), so there are no audio files to license or load.
+
+- **Instruments** (`synth.ts`): koto (plucked string, Karplus-Strong), shakuhachi (breathy flute with bends and vibrato), taiko, temple bell, wind chime, hyōshigi clappers, horagai conch horn, plus footsteps, waves, armour, coins, paper and hammering.
+- **Music** (`music.ts`): made up as it plays in the *in* scale (D, E♭, G, A, B♭). *Peace*: slow koto phrases over a low drone, with silences and the odd shakuhachi line and temple bell. *War*: taiko patterns, a driving koto ostinato and shakuhachi calls. War plays while you are in a battle (or confirming an attack) and for a few seconds after.
+- **Effects** (`cues.ts`): new log lines are mapped to cues (battle horn, dice, your battle won/lost, capture, march, sail, muster, fortify, cards, coins, season chime, events, alliances, betrayal, a fallen daimyo, turmoil at its cap, era gong, victory/defeat). At most three play per update, most important first, so fast AI turns don't pile up.
 
 ## Demo rule defaults (spec gaps)
 

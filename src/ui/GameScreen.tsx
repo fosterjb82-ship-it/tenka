@@ -6,6 +6,7 @@ import type { Region } from './mask';
 import { HandPanel, MarketPanel } from './Cards';
 import { AttackConfirm, BattleReport, DecisionModal, EndScreen } from './Modals';
 import { ClanName, ClanPanel, ClansTable, EconomyButtons, fortifyButton, Log, MusterPanel, TopBar, UnitPicker } from './Panels';
+import { AudioControls, useGameAudio } from './audio/AudioControls';
 import { download, humanClan, parseSave, serializeSave, useGame } from './useGame';
 
 type Mode = 'march' | 'sea';
@@ -24,6 +25,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
   const [confirm, setConfirm] = useState<Target | null>(null);
   const [report, setReport] = useState<Battle | null>(null);
   const [seenBattle, setSeenBattle] = useState(game.lastBattle?.id ?? 0);
+  useGameAudio(game, me, !!confirm?.battle);
 
   // Show a report for each finished battle the human took part in.
   useEffect(() => {
@@ -157,6 +159,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
             </select>{' '}
             <button onClick={() => setPaused(!paused)}>{paused ? 'Resume AI' : 'Pause AI'}</button>
           </div>
+          <AudioControls />
         </section>
 
         {me && <HandPanel game={game} data={data} clan={me} myTurn={myTurn} apply={apply} />}

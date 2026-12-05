@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createGame, defaultData as data, type ClanId, type Difficulty, type GameState } from '../engine';
 import { rgb } from './logic';
+import { AudioControls } from './audio/AudioControls';
 import { parseSave, readAutosave } from './useGame';
 
 /** Opponents: the clans after yours in seat order. */
@@ -30,7 +31,7 @@ export function Menu({ onStart }: { onStart: (g: GameState) => void }) {
     <div className="menu">
       <div className="menu-card">
         <div className="title"><span className="seal">天下</span><h1>Tenka</h1></div>
-        <p className="muted">Sengoku Japan · playable demo (cards, events and alliances in; the real AI is coming)</p>
+        <p className="muted">Sengoku Japan · playable demo (cards, events, alliances and AI opponents)</p>
 
         <h2>New game</h2>
         <div className="clan-grid">
@@ -82,6 +83,7 @@ export function Menu({ onStart }: { onStart: (g: GameState) => void }) {
           </label>
         </div>
         {error && <div className="error">{error}</div>}
+        <div className="menu-audio"><AudioControls /></div>
       </div>
     </div>
   );

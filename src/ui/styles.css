@@ -150,3 +150,9 @@ table.clans td, table.clans th { padding: 2px 4px; }
 .event-banner.calm { background: #fff6; color: var(--muted); }
 .modal .cards { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .clans td button.link { font-size: 12px; }
+
+/* Audio */
+.audio-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.audio-controls input[type='range'] { width: 80px; accent-color: var(--red); }
+.audio-controls button { padding: 2px 8px; }
+.menu-audio { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
