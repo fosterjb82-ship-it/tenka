@@ -7,13 +7,25 @@ import {
   type Action,
   type ClanId,
   type GameData,
+  type GameOptions,
   type GameState,
 } from '../src/engine';
 
 export const ALL_CLANS = defaultData.seatOrder;
 
-export function newGame(clans: ClanId[] = ALL_CLANS, seed = 1, data: GameData = defaultData): GameState {
-  return createGame({ seed, players: clans.map((clan) => ({ clan, controller: 'ai', difficulty: 'normal' })) }, data);
+/** A game for core-rules tests: no cards or events unless asked for. */
+export function newGame(
+  clans: ClanId[] = ALL_CLANS,
+  seed = 1,
+  data: GameData = defaultData,
+  options: Partial<GameOptions> = { cards: false, events: false },
+): GameState {
+  return createGame({ seed, players: clans.map((clan) => ({ clan, controller: 'ai', difficulty: 'normal' })), options }, data);
+}
+
+/** A game with every system on (cards, events), settled past the opening draft. */
+export function fullGame(clans: ClanId[] = ALL_CLANS, seed = 1, data: GameData = defaultData): GameState {
+  return settle(newGame(clans, seed, data, {}), (s) => s.pending[0]?.type !== 'draftPick', data);
 }
 
 /** Simplest legal move for whoever is active: rest, or the default answer to a decision (Kyoto: keep the order). */

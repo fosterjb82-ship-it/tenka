@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultData as data } from '../src/engine';
-import { marchTargets, musterCost, navalTargets, seaMarchTargets, unitsLabel } from '../src/ui/logic';
+import { marchTargets, navalTargets, seaMarchTargets, unitsLabel } from '../src/ui/logic';
 import { edit, newGame, turnOf } from './helpers';
 
 const base = newGame();
@@ -43,8 +43,12 @@ describe('UI targeting', () => {
     expect(t.find((x) => x.to === 'S4')?.battle).toBe(true);
   });
 
-  it('labels and prices selections', () => {
+  it('labels selections', () => {
     expect(unitsLabel({ samurai: 2, ashigaru: 1 }, data)).toBe('1 ashigaru, 2 samurai');
-    expect(musterCost({ samurai: 1, arquebusier: 1 }, data)).toEqual({ rice: 4, money: 1 });
+  });
+
+  it('offers no march into a province closed by an event', () => {
+    const s = edit(turnOf(base, 'oda'), (x) => void (x.mods.season.noMarchInto = ['mino']));
+    expect(marchTargets(s, data, 'oda', 'owari', { ashigaru: 1 }).map((x) => x.to)).not.toContain('mino');
   });
 });

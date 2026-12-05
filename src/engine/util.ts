@@ -1,7 +1,7 @@
 import type { GameData } from './data';
-import { totalCount } from './forces';
-import { currentSeason } from './queries';
-import { EngineError, NEUTRAL, type ClanId, type GameState, type Owner, type UnitType } from './types';
+import { addUnits, countOf, forceOf, removeUnits, totalCount } from './forces';
+import { currentSeason, upgradeEffects } from './queries';
+import { EngineError, NEUTRAL, UNIT_TYPES, type ClanId, type GameState, type Owner, type UnitType } from './types';
 
 export function log(state: GameState, data: GameData, text: string): void {
   state.log.push({ year: state.year, season: currentSeason(state, data), era: state.era, text });
@@ -59,8 +59,31 @@ export function betray(state: GameState, data: GameData, betrayer: ClanId, reaso
   if (!c || !ally) return;
   const other = state.clans[ally];
   c.ally = null;
-  if (other) other.ally = null;
+  c.allianceSeasons = 0;
+  if (other) {
+    other.ally = null;
+    other.allianceSeasons = 0;
+  }
   c.allianceBarredUntilEra = state.era + 1;
   log(state, data, `${data.clans[betrayer].name} betrays ${data.clans[ally].name} (${reason}). The alliance is broken.`);
   addTurmoil(state, data, data.rules.turmoil.betrayal, 'betrayal');
+}
+
+/** Three Arrows: a clan's stacks of `min`+ units can't be routed. */
+export function routProof(state: GameState, data: GameData, owner: Owner, stack: number): boolean {
+  if (owner === NEUTRAL) return false;
+  return upgradeEffects(state, owner, data, 'noRoutStack').some((e) => stack >= (e.min ?? 3));
+}
+
+/** Rout every ready unit an owner has at a location (outside battle: events, agendas). Returns how many. */
+export function routAll(state: GameState, data: GameData, location: string, owner: Owner): number {
+  const ready = { ...(forceOf(state, location, owner)?.ready ?? {}) };
+  const n = totalCount(ready);
+  if (n === 0 || routProof(state, data, owner, n)) return 0;
+  for (const t of UNIT_TYPES) {
+    const k = countOf(ready, t);
+    if (k > 0) removeUnits(state, location, owner, t, k);
+  }
+  addUnits(state, location, owner, ready, true);
+  return n;
 }

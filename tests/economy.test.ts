@@ -80,8 +80,8 @@ describe('harvest', () => {
 describe('upkeep', () => {
   it('costs 1 rice per 2 land units (daimyo free) and 1 money per 2 ships, rounded up', () => {
     const s = newGame();
-    expect(upkeepBill(s, 'oda', data)).toEqual({ landUnits: 5, ships: 1, rice: 3, money: 1 });
-    expect(upkeepBill(s, 'takeda', data)).toEqual({ landUnits: 6, ships: 0, rice: 3, money: 0 });
+    expect(upkeepBill(s, 'oda', data)).toMatchObject({ landUnits: 5, ships: 1, rice: 3, money: 1 });
+    expect(upkeepBill(s, 'takeda', data)).toMatchObject({ landUnits: 6, ships: 0, rice: 3, money: 0 });
   });
 
   describe('when a clan cannot pay', () => {
@@ -185,7 +185,7 @@ describe('actions', () => {
     const mori = first === 'mori' ? g : applyAction(g, { type: 'rest', clan: first });
     const t = applyAction(mori, { type: 'muster', clan: 'mori', province: 'aki', units: { ship: 1 } });
     expect(unitsAt(t, 'S3', 'mori', 'ship')).toBe(2);
-    expect(t.clans.mori?.money).toBe(2);
+    expect(t.clans.mori?.money).toBe(3); // Mōri passive: ships cost 1 less (2 → 1)
     const takedaTurn = second === 'takeda' ? applyAction(g, { type: 'rest', clan: first }) : g;
     expect(() => applyAction(takedaTurn, { type: 'muster', clan: 'takeda', province: 'shinano', units: { ship: 1 } })).toThrow(/no port/);
   });

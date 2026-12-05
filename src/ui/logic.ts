@@ -112,17 +112,6 @@ export function navalTargets(s: GameState, data: GameData, clan: ClanId, from: s
   });
 }
 
-/** Total muster cost of a selection. */
-export function musterCost(units: UnitCounts, data: GameData): { rice: number; money: number } {
-  let rice = 0;
-  let money = 0;
-  for (const t of UNIT_TYPES) {
-    rice += data.units[t].cost.rice * (units[t] ?? 0);
-    money += data.units[t].cost.money * (units[t] ?? 0);
-  }
-  return { rice, money };
-}
-
 export function placeName(data: GameData, id: string): string {
   return data.provinceById[id]?.name ?? (data.seaZoneById[id] ? `${id} ${data.seaZoneById[id]?.name}` : id);
 }

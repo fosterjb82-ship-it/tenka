@@ -7,12 +7,27 @@ import type { Die, Owner, Side, UnitType } from './types';
 
 export type DieResult = 'guard' | 'casualty' | 'hit' | 'miss';
 
+/** Card effects that change how one side's dice count. All optional. */
+export interface SideMods {
+  /** Face changes apply only to this owner's dice (guards always count). */
+  owner?: Owner;
+  /** Faces that also count as casualties for every die of this side (Ambush, Nagashino Volley). */
+  casualtyFaces?: number[];
+  /** Extra hit faces for this side's ashigaru (Archers' Practice, defending). */
+  ashigaruHitFaces?: number[];
+  /** Units whose casualties the enemy's guards can't cancel (Cavalry Charge). */
+  pierce?: UnitType[];
+  /** Extra guards (Spear Wall, Ordered Retreat). */
+  guards?: number;
+}
+
 /** 1 = guard; casualty faces (6, or 5–6 for arquebusiers) also count as hits; else hit faces; else miss. */
-export function dieResult(data: GameData, unit: UnitType, face: number): DieResult {
+export function dieResult(data: GameData, unit: UnitType, face: number, mods?: SideMods): DieResult {
   if (face === 1) return 'guard';
   const profile = unit === 'daimyo' ? data.units[data.units.daimyo.bonusDiceAs ?? 'samurai'] : data.units[unit];
-  if (profile.casualtyOn.includes(face)) return 'casualty';
+  if (profile.casualtyOn.includes(face) || mods?.casualtyFaces?.includes(face)) return 'casualty';
   if (profile.hitsOn.includes(face)) return 'hit';
+  if (unit === 'ashigaru' && mods?.ashigaruHitFaces?.includes(face)) return 'hit';
   return 'miss';
 }
 
@@ -33,15 +48,20 @@ export interface Tally {
   hits: number;
   casualties: number;
   guards: number;
+  /** Casualties (included in `casualties`) that guards can't cancel. */
+  pierce?: number;
 }
 
-export function tally(data: GameData, dice: Die[]): Tally {
-  const t: Tally = { hits: 0, casualties: 0, guards: 0 };
+export function tally(data: GameData, dice: Die[], mods?: SideMods): Tally {
+  const t: Tally = { hits: 0, casualties: 0, guards: mods?.guards ?? 0, pierce: 0 };
   for (const d of dice) {
-    const r = dieResult(data, d.unit, d.face);
+    const m = mods && (mods.owner === undefined || mods.owner === d.owner) ? mods : undefined;
+    const r = dieResult(data, d.unit, d.face, m);
     if (r === 'guard') t.guards++;
-    else if (r === 'casualty') t.casualties++;
-    else if (r === 'hit') t.hits++;
+    else if (r === 'casualty') {
+      t.casualties++;
+      if (m?.pierce?.includes(d.unit)) t.pierce = (t.pierce ?? 0) + 1;
+    } else if (r === 'hit') t.hits++;
   }
   return t;
 }
@@ -61,7 +81,7 @@ export interface SideResult {
  */
 export function sideResult(data: GameData, own: Tally, enemyGuards: number, castle: number): SideResult {
   const rules = data.rules.battle;
-  const guarded = Math.min(enemyGuards, own.casualties);
+  const guarded = Math.min(enemyGuards, own.casualties - (own.pierce ?? 0));
   let casualties = own.casualties - guarded;
   let hits = own.hits + (rules.guardCancelsScore ? 0 : guarded);
   let cancel = castle;
@@ -76,9 +96,10 @@ export function outcome(
   data: GameData,
   dice: Record<Side, Die[]>,
   castle: number,
+  mods: Partial<Record<Side, SideMods>> = {},
 ): { score: Record<Side, number>; kills: Record<Side, number>; winner: Side } {
-  const a = tally(data, dice.attacker);
-  const d = tally(data, dice.defender);
+  const a = tally(data, dice.attacker, mods.attacker);
+  const d = tally(data, dice.defender, mods.defender);
   const att = sideResult(data, a, d.guards, castle);
   const def = sideResult(data, d, a.guards, 0);
   return {
@@ -89,6 +110,9 @@ export function outcome(
 }
 
 /** Default reroll: misses only (guards, hits and casualties are kept). */
-export function defaultRerolls(data: GameData, dice: Die[]): number[] {
-  return dice.flatMap((d, i) => (dieResult(data, d.unit, d.face) === 'miss' ? [i] : []));
+export function defaultRerolls(data: GameData, dice: Die[], mods?: SideMods): number[] {
+  return dice.flatMap((d, i) => {
+    const m = mods && (mods.owner === undefined || mods.owner === d.owner) ? mods : undefined;
+    return dieResult(data, d.unit, d.face, m) === 'miss' ? [i] : [];
+  });
 }

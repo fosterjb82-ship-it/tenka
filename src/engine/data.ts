@@ -5,7 +5,76 @@ import mapJson from '../../data/map.json';
 import unitsJson from '../../data/units.json';
 import clansJson from '../../data/clans.json';
 import rulesJson from '../../data/rules.json';
+import era1Json from '../../data/cards.era1.json';
+import era2Json from '../../data/cards.era2.json';
+import era3Json from '../../data/cards.era3.json';
+import clanCardsJson from '../../data/cards.clan.json';
+import eventsJson from '../../data/events.json';
 import type { ClanId, Season, UnitCounts, UnitType } from './types';
+
+// ---- Cards and events ------------------------------------------------------
+
+/**
+ * One typed effect. Cards and events are data: a small set of handlers in the
+ * engine reads these (spec section 14), so there is no code per card.
+ */
+export interface Effect {
+  type: string;
+  amount?: number;
+  faces?: number[];
+  unit?: UnitType;
+  rice?: number;
+  money?: number;
+  count?: number;
+  min?: number;
+  card?: string;
+  where?: 'oneCastle' | 'everyCastle';
+  province?: string;
+  provinces?: string[];
+  zones?: string[];
+  units?: UnitCounts;
+  max?: number;
+  when?: 'thisSeason' | 'nextSpring';
+}
+
+export interface AgendaCondition {
+  type: string;
+  count?: number;
+  amount?: number;
+  provinces?: string[];
+  extra?: number;
+}
+
+export interface CardDef {
+  id: string;
+  name: string;
+  type: 'tactic' | 'agenda' | 'upgrade';
+  /** 1–3; clan cards carry their era too. */
+  era: number;
+  copies: number;
+  /** Clan cards only. */
+  clan?: ClanId;
+  /** Tactics: who may play it. */
+  side?: 'attacker' | 'defender' | 'either';
+  /** Tactics: 'castle' (defending a castle) or 'seaMarch' (attacking from the sea). */
+  requires?: 'castle' | 'seaMarch';
+  effects?: Effect[];
+  condition?: AgendaCondition;
+  reward?: Effect[];
+  cost?: { money: number };
+  text: string;
+  /** Rough worth, used by the AI to draft, keep and buy. */
+  value: number;
+}
+
+export interface EventDef {
+  id: string;
+  name: string;
+  copies: number;
+  effects: Effect[];
+  text: string;
+  nanban?: boolean;
+}
 
 export interface ProvinceDef {
   id: string;
@@ -161,6 +230,12 @@ export interface GameData {
   clans: Record<ClanId, ClanDef>;
   seatOrder: ClanId[];
   rules: Rules;
+  cards: Record<string, CardDef>;
+  /** Each era's deck, one id per copy, in data order (shuffled when dealt). */
+  eraDecks: Record<number, string[]>;
+  events: Record<string, EventDef>;
+  /** Each season's event deck, one id per copy. */
+  eventDecks: Record<Season, string[]>;
 }
 
 export function buildGameData(input: {
@@ -168,6 +243,9 @@ export function buildGameData(input: {
   units: { units: Record<UnitType, UnitDef>; pieceLimits: Record<UnitType, number>; disbandOrder: UnitType[] };
   clans: { seatOrder: ClanId[]; clans: Record<ClanId, ClanDef> };
   rules: Rules;
+  eraCards: { era: number; cards: CardDef[] }[];
+  clanCards: { cards: CardDef[] };
+  events: Record<Season, EventDef[]>;
 }): GameData {
   const provinceById: Record<string, ProvinceDef> = {};
   const provinceIndex: Record<string, number> = {};
@@ -181,7 +259,31 @@ export function buildGameData(input: {
     seaZoneById[z.id] = z;
     seaZoneIndex[z.id] = i;
   });
+  const cards: Record<string, CardDef> = {};
+  const eraDecks: Record<number, string[]> = {};
+  for (const deck of input.eraCards) {
+    const ids: string[] = [];
+    for (const c of deck.cards) {
+      cards[c.id] = c;
+      for (let i = 0; i < c.copies; i++) ids.push(c.id);
+    }
+    eraDecks[deck.era] = ids;
+  }
+  for (const c of input.clanCards.cards) cards[c.id] = c;
+  const events: Record<string, EventDef> = {};
+  const eventDecks = {} as Record<Season, string[]>;
+  for (const [season, list] of Object.entries(input.events) as [Season, EventDef[]][]) {
+    eventDecks[season] = [];
+    for (const e of list) {
+      events[e.id] = e;
+      for (let i = 0; i < e.copies; i++) eventDecks[season].push(e.id);
+    }
+  }
   return {
+    cards,
+    eraDecks,
+    events,
+    eventDecks,
     map: input.map,
     provinceById,
     seaZoneById,
@@ -202,6 +304,9 @@ export const defaultData: GameData = buildGameData({
   units: unitsJson as Parameters<typeof buildGameData>[0]['units'],
   clans: clansJson as Parameters<typeof buildGameData>[0]['clans'],
   rules: rulesJson as Rules,
+  eraCards: [era1Json, era2Json, era3Json] as { era: number; cards: CardDef[] }[],
+  clanCards: clanCardsJson as { cards: CardDef[] },
+  events: eventsJson as Record<Season, EventDef[]>,
 });
 
 /** Copy of the data with some rules replaced (for tests, sandbox and tuning). */
@@ -236,6 +341,9 @@ export function validateMap(data: GameData): string[] {
     if (z.openOcean && (z.coastalProvinces.length > 0 || z.trade)) errors.push(`${z.id}: open ocean with coast or trade`);
   }
   for (const id of data.seatOrder) {
+    for (const card of data.clans[id].clanCards) {
+      if (data.cards[card]?.clan !== id) errors.push(`clan ${id}: clan card ${card} missing or not theirs`);
+    }
     const home = data.clans[id]?.home;
     if (!home || data.provinceById[home]?.home !== id) errors.push(`clan ${id}: home ${home} doesn't match map`);
   }

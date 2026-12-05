@@ -72,6 +72,11 @@ function arrive(
   return false;
 }
 
+/** Spring Floods and Heavy Snow close provinces to marching armies. */
+function closedByEvent(state: GameState, data: GameData, to: string): void {
+  if (state.mods.season.noMarchInto.includes(to)) throw new EngineError(`No March into ${provinceName(data, to)} this season`);
+}
+
 function describe(data: GameData, units: UnitCounts): string {
   return UNIT_TYPES.filter((t) => (units[t] ?? 0) > 0)
     .map((t) => `${units[t]} ${data.units[t].name.toLowerCase()}`)
@@ -88,7 +93,7 @@ export function march(
   const fromDef = data.provinceById[from];
   if (!data.provinceById[to]) throw new EngineError(`Unknown province ${to}`);
   if (to === from) throw new EngineError('March to a different province');
-  // TODO(M3): events that close provinces (Spring Floods, Heavy Snow).
+  closedByEvent(state, data, to);
 
   if (via !== undefined) {
     if (data.clans[clan].passive !== 'cavalryDoubleMarch') throw new EngineError('Only Takeda cavalry may march 2 provinces');
@@ -120,7 +125,8 @@ export function seaMarch(
   if (!toDef) throw new EngineError(`Unknown province ${to}`);
   if (to === from) throw new EngineError('Land in a different province');
   if (path.length === 0) throw new EngineError('A Sea March needs at least one sea zone');
-  // TODO(M3): Typhoon stops Sea Marches.
+  if (state.mods.season.noSea) throw new EngineError('No Sea March this season (Typhoon)');
+  closedByEvent(state, data, to);
 
   const first = path[0] as string;
   if (!fromDef?.seaZones.includes(first)) throw new EngineError(`${fromDef?.name ?? from} doesn't touch ${first}`);
@@ -159,7 +165,7 @@ export function navalMove(
   if (!Number.isInteger(ships) || ships <= 0) throw new EngineError('Move at least one ship');
   const have = countOf(state.seaZones[from]?.forces[clan]?.ready, 'ship');
   if (have < ships) throw new EngineError(`${data.clans[clan].name} has ${have} ready ships in ${from}`);
-  // TODO(M3): Typhoon stops Naval Moves.
+  if (state.mods.season.noSea) throw new EngineError('No Naval Move this season (Typhoon)');
 
   removeUnits(state, from, clan, 'ship', ships);
   const army: UnitCounts = { ship: ships };

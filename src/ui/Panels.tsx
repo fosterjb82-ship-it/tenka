@@ -6,6 +6,8 @@ import {
   controlledProvinces,
   currentSeason,
   harvestIncome,
+  musterCost,
+  musterLimit,
   poolRemaining,
   UNIT_TYPES,
   upkeepBill,
@@ -17,7 +19,8 @@ import {
   type UnitCounts,
   type UnitType,
 } from '../engine';
-import { countUnits, musterCost, placeName, rgb, unitsLabel } from './logic';
+import { allianceButton, EventBanner } from './Cards';
+import { countUnits, placeName, rgb, unitsLabel } from './logic';
 
 export function ClanName({ data, clan }: { data: GameData; clan: ClanId }) {
   return (
@@ -39,7 +42,9 @@ export function TopBar({ game, data }: { game: GameState; data: GameData }) {
         <span>Year {game.year}</span>
         <span>Era {['I', 'II', 'III'][game.era - 1] ?? game.era}</span>
         {game.step === 'actions' && <span className="muted">Month {game.round + 1} of {data.rules.actionsPerSeason}</span>}
+        {game.step === 'draft' && <span className="muted">Draft</span>}
       </div>
+      <EventBanner game={game} data={data} />
       <div className="turmoil" title="Turmoil: the era ends at the end of the season it reaches the top">
         <span className="label">Turmoil</span>
         {Array.from({ length: max }, (_, i) => (
@@ -73,22 +78,23 @@ export function ClanPanel({ game, data, clan }: { game: GameState; data: GameDat
         <div><span className="big">{c.money}</span> money</div>
       </div>
       <div className="small">
-        <div>Harvest (Autumn): +{h.rice} rice, +{h.money} money{h.trade.length ? ` (trade ${h.trade.map((t) => t.zone).join(', ')})` : ''}{h.blockaded.length ? `, ${h.blockaded.join(', ')} blockaded` : ''}</div>
-        <div>Upkeep (Winter): −{u.rice} rice for {u.landUnits} land units, −{u.money} money for {u.ships} ships</div>
+        <div>Harvest (Autumn): +{h.rice} rice, +{h.money} money{h.trade.length ? ` (trade ${h.trade.map((t) => t.zone).join(', ')})` : ''}{h.blockaded.length ? `, ${h.blockaded.join(', ')} blockaded` : ''}{h.upgradeMoney ? `, upgrades +${h.upgradeMoney}` : ''}{h.eventRice ? `, event ${h.eventRice > 0 ? '+' : ''}${h.eventRice} rice` : ''}</div>
+        <div>Upkeep (Winter): −{u.rice} rice for {u.landUnits} land units{u.riceDiscount ? ` (−${u.riceDiscount} from cards and events)` : ''}{u.riceSurcharge ? ` (+${u.riceSurcharge} Harsh Winter)` : ''}, −{u.money} money for {u.ships} ships</div>
         <div>Pool: {UNIT_TYPES.filter((t) => t !== 'daimyo').map((t) => `${pool[t]} ${data.units[t].name.toLowerCase()}`).join(', ')}</div>
-        <div>Ally: {c.ally ? data.clans[c.ally].name : 'none'}{c.daimyoAwaitingReturn ? ' · daimyo returns next Spring' : ''}{c.outOfKyotoRace ? ' · out of the race for Kyoto' : ''}</div>
+        {c.upgrades.length > 0 && <div>Upgrades: {c.upgrades.map((id) => data.cards[id]?.name).join(', ')}</div>}
+        <div>Ally: {c.ally ? `${data.clans[c.ally].name} (${c.allianceSeasons} season${c.allianceSeasons === 1 ? '' : 's'})` : c.allianceBarredUntilEra > game.era ? `none (barred until Era ${c.allianceBarredUntilEra})` : 'none'}{c.daimyoAwaitingReturn ? ' · daimyo returns next Spring' : ''}{c.outOfKyotoRace ? ' · out of the race for Kyoto' : ''}</div>
         <div className="muted">{def.passiveText}</div>
       </div>
     </section>
   );
 }
 
-export function ClansTable({ game, data }: { game: GameState; data: GameData }) {
+export function ClansTable({ game, data, me = null, myTurn = false, apply }: { game: GameState; data: GameData; me?: ClanId | null; myTurn?: boolean; apply?: (a: Action) => boolean }) {
   return (
     <section className="panel">
       <table className="clans">
         <thead>
-          <tr><th>Clan</th><th title="Provinces">Prov</th><th title="Castles">Cas</th><th>Rice</th><th>Money</th><th title="Land units / ships">Army</th></tr>
+          <tr><th>Clan</th><th title="Provinces">Prov</th><th title="Castles">Cas</th><th>Rice</th><th>Money</th><th title="Land units / ships">Army</th><th title="Cards in hand / upgrades in play">Cards</th><th>Ally</th></tr>
         </thead>
         <tbody>
           {game.seats.map((id) => {
@@ -103,6 +109,8 @@ export function ClansTable({ game, data }: { game: GameState; data: GameData }) 
                 <td>{c.rice}</td>
                 <td>{c.money}</td>
                 <td>{land}/{t.ship}</td>
+                <td title={c.upgrades.map((u) => data.cards[u]?.name).join(', ')}>{c.hand.length}/{c.upgrades.length}</td>
+                <td>{c.ally ? data.clans[c.ally].name : apply ? allianceButton(game, data, me, id, myTurn, apply) : ''}</td>
               </tr>
             );
           })}
@@ -151,18 +159,22 @@ export function MusterPanel({ game, data, clan, province, apply }: { game: GameS
   const [units, setUnits] = useState<UnitCounts>({});
   useEffect(() => setUnits({}), [province]);
   const def = data.provinceById[province]!;
-  const prov = game.provinces[province]!;
+  const [ronin, setRonin] = useState(false);
   const pool = poolRemaining(game, clan, data);
-  const limit = prov.fortify + data.rules.economy.musterBase;
+  const limit = musterLimit(game, data, clan, province, units);
+  const maxLimit = musterLimit(game, data, clan, province, { ship: 1 });
+  const roninMax = game.mods.season.roninForHire;
   const unlocked = clanState(game, clan).unlocked;
   const max: UnitCounts = {};
   for (const t of UNIT_TYPES) {
     const u = data.units[t];
     if (!u.musterable || (u.locked && !unlocked.includes(t)) || (u.domain === 'sea' && !def.port)) continue;
-    max[t] = Math.min(pool[t], limit);
+    max[t] = Math.min(pool[t], maxLimit);
   }
-  const cost = musterCost(units, data);
-  const action: Action = { type: 'muster', clan, province, units };
+  const hired = ronin ? Math.min(roninMax, units.samurai ?? 0) : 0;
+  const cost = musterCost(game, data, clan, units, hired);
+  const action: Action = { type: 'muster', clan, province, units, ...(hired ? { ronin: hired } : {}) };
+  const each = (t: UnitType) => musterCost(game, data, clan, { [t]: 1 });
   const problem = countUnits(units) === 0 ? null : validateAction(game, action, data);
   return (
     <div className="subpanel">
@@ -170,8 +182,12 @@ export function MusterPanel({ game, data, clan, province, apply }: { game: GameS
       <UnitPicker data={data} max={max} value={units} onChange={setUnits} />
       <div className="small">
         Cost: {cost.rice} rice, {cost.money} money.{' '}
-        {(Object.keys(max) as UnitType[]).map((t) => `${data.units[t].name} ${data.units[t].cost.rice ? `${data.units[t].cost.rice}r` : ''}${data.units[t].cost.money ? `${data.units[t].cost.money}m` : ''}`).join(' · ')}
+        {(Object.keys(max) as UnitType[]).map((t) => `${data.units[t].name} ${each(t).rice ? `${each(t).rice}r` : ''}${each(t).money ? `${each(t).money}m` : ''}${!each(t).rice && !each(t).money ? 'free' : ''}`).join(' · ')}
+        {game.mods.season.peasantLevy > 0 && <div>Peasant Levy: up to {game.mods.season.peasantLevy} ashigaru cost no rice.</div>}
       </div>
+      {roninMax > 0 && (
+        <label className="small"><input type="checkbox" checked={ronin} onChange={(e) => setRonin(e.target.checked)} /> Ronin for Hire: pay for up to {roninMax} samurai in money instead of rice</label>
+      )}
       {problem && <div className="warn small">{problem}</div>}
       <button className="primary" disabled={countUnits(units) === 0 || problem !== null} onClick={() => apply(action) && setUnits({})}>
         Muster {countUnits(units) ? unitsLabel(units, data) : ''}

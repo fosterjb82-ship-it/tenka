@@ -4,10 +4,12 @@
 
 import { defaultData, type GameData } from './data';
 import { addUnits, poolRemaining, totalCount } from './forces';
-import { resolveCasualties, resolveReroll, resolveRetreat, resolveSupport } from './battle';
+import { proposeAlliance, resolveAllianceExit, resolveAllianceOffer } from './alliances';
+import { resolveCasualties, resolveReroll, resolveRetreat, resolveSupport, resolveTactic } from './battle';
+import { develop, musterFree, playAgenda, resolveDraftPick, resolveKeepCard, trade } from './cards';
 import { advance, endTurn, resolveDisband, resolveKyotoFirst } from './flow';
 import { march, navalMove, seaMarch } from './movement';
-import { activeClan, clanState } from './queries';
+import { activeClan, clanState, unitCost, upgradeEffects } from './queries';
 import { EngineError, UNIT_TYPES, type Action, type ClanId, type GameState, type UnitCounts } from './types';
 import { log } from './util';
 
@@ -55,6 +57,16 @@ function apply(s: GameState, action: Action, data: GameData): void {
       resolveCasualties(s, data, decision.side, decision.count, action.picks);
     } else if (action.type === 'retreat' && decision.type === 'retreat') {
       resolveRetreat(s, data, action.clan, decision.options, action.to);
+    } else if (action.type === 'draftPick' && decision.type === 'draftPick') {
+      resolveDraftPick(s, data, action.clan, action.card);
+    } else if (action.type === 'tactic' && decision.type === 'tactic') {
+      resolveTactic(s, data, action.clan, decision.side, action.card);
+    } else if (action.type === 'keepCard' && decision.type === 'keepCard') {
+      resolveKeepCard(s, data, action.clan, action.card);
+    } else if (action.type === 'allianceOffer' && decision.type === 'allianceOffer') {
+      resolveAllianceOffer(s, data, action.clan, decision.from, action.accept);
+    } else if (action.type === 'allianceExit' && decision.type === 'allianceExit') {
+      resolveAllianceExit(s, data, action.clan, action.leave);
     }
     s.pending.shift();
     return;
@@ -70,11 +82,26 @@ function apply(s: GameState, action: Action, data: GameData): void {
     case 'sellRice':
       sellRice(s, data, action.clan, action.money);
       return; // free action: the turn doesn't end
+    case 'playAgenda':
+      needCards(s);
+      playAgenda(s, data, action.clan, action.card, action);
+      return; // free action
+    case 'trade':
+      needCards(s);
+      trade(s, data, action.clan, action.index);
+      break;
+    case 'develop':
+      needCards(s);
+      develop(s, data, action.clan, action.card);
+      break;
+    case 'proposeAlliance':
+      proposeAlliance(s, data, action.clan, action.target);
+      break;
     case 'rest':
       rest(s, data, action.clan);
       break;
     case 'muster':
-      muster(s, data, action.clan, action.province, action.units);
+      muster(s, data, action.clan, action.province, action.units, action.ronin ?? 0);
       break;
     case 'fortify':
       fortify(s, data, action.clan, action.province);
@@ -94,6 +121,11 @@ function apply(s: GameState, action: Action, data: GameData): void {
     case 'reroll':
     case 'casualties':
     case 'retreat':
+    case 'draftPick':
+    case 'tactic':
+    case 'keepCard':
+    case 'allianceOffer':
+    case 'allianceExit':
       throw new EngineError(`No ${action.type} decision is waiting`);
     default: {
       const never: never = action;
@@ -103,7 +135,23 @@ function apply(s: GameState, action: Action, data: GameData): void {
   endTurn(s, data);
 }
 
-const DECISION_ACTIONS = new Set<Action['type']>(['kyotoFirst', 'disband', 'support', 'reroll', 'casualties', 'retreat']);
+const DECISION_ACTIONS = new Set<Action['type']>([
+  'kyotoFirst',
+  'disband',
+  'support',
+  'reroll',
+  'casualties',
+  'retreat',
+  'draftPick',
+  'tactic',
+  'keepCard',
+  'allianceOffer',
+  'allianceExit',
+]);
+
+function needCards(s: GameState): void {
+  if (!s.options.cards) throw new EngineError('This game is played without cards');
+}
 
 function name(data: GameData, clan: ClanId): string {
   return data.clans[clan].name;
@@ -137,18 +185,53 @@ function ownCastle(s: GameState, data: GameData, clan: ClanId, province: string)
   return { def, prov };
 }
 
-function muster(s: GameState, data: GameData, clan: ClanId, province: string, units: UnitCounts): void {
-  const { def, prov } = ownCastle(s, data, clan, province);
+/** What a Muster costs: unit costs after passives and upgrades, then this season's events. */
+export function musterCost(
+  s: GameState,
+  data: GameData,
+  clan: ClanId,
+  units: UnitCounts,
+  ronin = 0,
+): { rice: number; money: number } {
+  let rice = 0;
+  let money = 0;
+  for (const t of UNIT_TYPES) {
+    const n = units[t] ?? 0;
+    if (n <= 0) continue;
+    const c = unitCost(s, clan, t, data);
+    rice += c.rice * n;
+    money += c.money * n;
+  }
+  const m = s.mods.season;
+  // Peasant Levy: some ashigaru cost no rice.
+  rice -= Math.min(units.ashigaru ?? 0, m.peasantLevy) * unitCost(s, clan, 'ashigaru', data).rice;
+  // Ronin for Hire: some samurai paid in money instead of rice.
+  const hired = Math.min(ronin, units.samurai ?? 0, m.roninForHire);
+  const samuraiRice = unitCost(s, clan, 'samurai', data).rice;
+  rice -= hired * samuraiRice;
+  money += hired * samuraiRice;
+  return { rice: Math.max(0, rice), money: Math.max(0, money) };
+}
+
+/** Most units one Muster at this castle may raise (Shipyard: one more if it's a ship). */
+export function musterLimit(s: GameState, data: GameData, clan: ClanId, province: string, units: UnitCounts = {}): number {
+  const base = (s.provinces[province]?.fortify ?? 0) + data.rules.economy.musterBase;
+  const shipyard = upgradeEffects(s, clan, data, 'extraShipMuster').length > 0;
+  return base + (shipyard && data.provinceById[province]?.port && (units.ship ?? 0) > 0 ? 1 : 0);
+}
+
+function muster(s: GameState, data: GameData, clan: ClanId, province: string, units: UnitCounts, ronin: number): void {
+  const { def } = ownCastle(s, data, clan, province);
   const c = clanState(s, clan);
 
   const total = totalCount(units);
-  const max = prov.fortify + data.rules.economy.musterBase;
+  const max = musterLimit(s, data, clan, province, units);
   if (total <= 0) throw new EngineError('Muster at least one unit');
-  if (total > max) throw new EngineError(`${def.name} can muster up to ${max} units (fortify ${prov.fortify})`);
+  if (total > max) throw new EngineError(`${def.name} can muster up to ${max} units`);
+  if (!Number.isInteger(ronin) || ronin < 0) throw new EngineError('Ronin count must be a non-negative integer');
+  if (ronin > 0 && s.mods.season.roninForHire === 0) throw new EngineError('No ronin are for hire this season');
 
   const pool = poolRemaining(s, clan, data);
-  let rice = 0;
-  let money = 0;
   for (const t of UNIT_TYPES) {
     const n = units[t] ?? 0;
     if (n === 0) continue;
@@ -158,10 +241,8 @@ function muster(s: GameState, data: GameData, clan: ClanId, province: string, un
     if (u.locked && !c.unlocked.includes(t)) throw new EngineError(`${u.name} isn't unlocked`);
     if (u.domain === 'sea' && !def.port) throw new EngineError(`${def.name} has no port for ships`);
     if (n > pool[t]) throw new EngineError(`Only ${pool[t]} ${u.name} left in the pool`);
-    // TODO(M3): cost modifiers from upgrades, passives (Mōri ships) and events.
-    rice += u.cost.rice * n;
-    money += u.cost.money * n;
   }
+  const { rice, money } = musterCost(s, data, clan, units, ronin);
   if (c.rice < rice || c.money < money) {
     throw new EngineError(`Costs ${rice} rice and ${money} money (have ${c.rice} and ${c.money})`);
   }
@@ -181,6 +262,11 @@ function muster(s: GameState, data: GameData, clan: ClanId, province: string, un
     .map((t) => `${units[t]} ${data.units[t].name.toLowerCase()}`)
     .join(', ');
   log(s, data, `${name(data, clan)} musters ${desc} at ${def.name} for ${rice} rice and ${money} money.`);
+
+  // Echigo Levy: a free ashigaru with each Muster at home.
+  if (province === data.clans[clan].home) {
+    for (const e of upgradeEffects(s, clan, data, 'homeLevy')) musterFree(s, data, clan, province, e.unit, e.count ?? 1);
+  }
 }
 
 function fortify(s: GameState, data: GameData, clan: ClanId, province: string): void {

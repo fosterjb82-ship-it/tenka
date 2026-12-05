@@ -25,9 +25,10 @@ export function readAutosave(): GameState | null {
 
 export function parseSave(raw: string): GameState {
   const f = JSON.parse(raw) as Partial<SaveFile>;
-  if (f.format !== 'tenka-save' || f.version !== 1 || !f.game || f.game.version !== 1) {
+  if (f.format !== 'tenka-save' || f.version !== 1 || !f.game) {
     throw new Error('Not a Tenka save file');
   }
+  if ((f.game.version as number) !== 2) throw new Error('This save is from an older version of Tenka and can no longer be loaded');
   return f.game;
 }
 
@@ -48,6 +49,12 @@ export function download(filename: string, text: string, type = 'application/jso
 /** Who to show the game for: the first human clan (hot-seat comes later). */
 export function humanClan(game: GameState): ClanId | null {
   return game.seats.find((c) => game.clans[c]?.controller === 'human') ?? null;
+}
+
+const QUICK = new Set(['draftPick', 'tactic', 'keepCard', 'allianceExit']);
+/** AI answers that don't need to be watched. */
+function isQuick(s: GameState): boolean {
+  return QUICK.has(s.pending[0]?.type ?? '');
 }
 
 export function useGame(initial: GameState) {
@@ -82,15 +89,18 @@ export function useGame(initial: GameState) {
     const timer = setTimeout(() => {
       let s = gameRef.current;
       // Instant mode plays AI moves in a batch until a human must act.
+      // Card choices (draft picks, tactics, keeping a card) never wait.
       const batch = aiDelay === 0 ? 500 : 1;
-      for (let i = 0; i < batch; i++) {
+      for (let i = 0, moves = 0; moves < batch && i < 1000; i++) {
         const c = activeClan(s);
         if (s.step === 'gameOver' || !c || s.clans[c]?.controller !== 'ai') break;
+        if (!isQuick(s)) moves++;
         s = applyAction(s, botAction(s, data), data);
+        if (aiDelay > 0 && moves > 0 && !isQuick(s)) break;
       }
       gameRef.current = s;
       setGame(s);
-    }, aiDelay);
+    }, isQuick(game) ? 0 : aiDelay);
     return () => clearTimeout(timer);
   }, [game, aiDelay, paused]);
 

@@ -1,14 +1,19 @@
 // The season machine (spec section 4).
 //
+//   Game start and each new era: draft → seasonStart
+//   Era end (after the season it ended in): eraEnd (keep one card) → eraStart → draft
 //   Spring/Summer/Autumn: seasonStart → kyotoChoice → event → actions ×3 rounds → (Autumn: harvest) → seasonEnd
 //   Winter:               seasonStart → event → upkeep → winterTurmoil → alliances → seasonEnd
 //
 // advance() runs automatic steps until the engine needs input: a pending
 // decision, a clan's action, or the end of the game.
 
+import { alliancesStep } from './alliances';
 import { runBattle } from './battle';
+import { draftStep, eraEndStep, eraStartStep, marketDrop } from './cards';
 import type { GameData } from './data';
-import { addUnits, removeUnits, standUpAll } from './forces';
+import { drawEvent, freshSeasonMods } from './events';
+import { addUnits, removeUnits, standUpAll, unitsAt } from './forces';
 import {
   activeClan,
   clanState,
@@ -34,6 +39,9 @@ const STEPS: Record<Exclude<Step, 'actions' | 'gameOver'>, StepHandler> = {
   winterTurmoil,
   alliances,
   seasonEnd,
+  eraEnd: eraEndStep,
+  eraStart: eraStartStep,
+  draft: draftStep,
   battle,
 };
 
@@ -63,6 +71,12 @@ function seasonStart(state: GameState, data: GameData): void {
 
   standUpAll(state);
   for (const id of state.seats) clanState(state, id).soldRiceThisSeason = false;
+  state.mods.season = freshSeasonMods();
+  state.events.current = null;
+  if (season === 'spring') {
+    state.mods.season.noMarchInto = state.mods.nextSpring.noMarchInto;
+    state.mods.nextSpring.noMarchInto = [];
+  }
   if (season === 'spring') for (const id of state.seats) returnDaimyo(state, data, id);
 
   const n = state.seats.length;
@@ -109,7 +123,7 @@ export function resolveKyotoFirst(state: GameState, data: GameData, clan: ClanId
 }
 
 function event(state: GameState, data: GameData): void {
-  // TODO(M3): draw this season's event card and apply it.
+  if (state.options.events) drawEvent(state, data);
   state.step = isActionSeason(state, data) ? 'actions' : 'upkeep';
   if (state.step === 'actions') {
     log(state, data, `Turn order: ${state.order.map((c) => data.clans[c].name).join(', ')}.`);
@@ -139,10 +153,12 @@ function harvest(state: GameState, data: GameData): void {
     for (const t of h.trade) parts.push(`trade ${t.zone} +${t.money} money`);
     for (const z of h.blockaded) parts.push(`${z} blockaded`);
     if (h.allianceRice || h.allianceMoney) parts.push(`alliance ${h.allianceRice} rice + ${h.allianceMoney} money`);
+    if (h.upgradeMoney) parts.push(`upgrades +${h.upgradeMoney} money`);
+    if (h.eventRice) parts.push(`event ${h.eventRice > 0 ? '+' : ''}${h.eventRice} rice`);
     if (h.multiplier !== 1) parts.push(`×${h.multiplier}`);
     log(state, data, `${data.clans[id].name} gains ${h.rice} rice and ${h.money} money (${parts.join('; ')}).`);
   }
-  // TODO(M3): upgrade cards that pay at Harvest; Harvest-modifying events.
+  state.mods.harvest = { riceProvinceBonus: 0, ricePenalty: 0 };
   state.step = 'seasonEnd';
 }
 
@@ -162,12 +178,16 @@ function upkeep(state: GameState, data: GameData): void {
 function payUpkeep(state: GameState, data: GameData, clan: ClanId): void {
   const c = clanState(state, clan);
   const bill = upkeepBill(state, clan, data);
-  c.rice -= bill.rice;
+  const rice = Math.min(c.rice, bill.rice);
+  c.rice -= rice;
   c.money -= bill.money;
+  const adj = [bill.riceDiscount ? `−${bill.riceDiscount} from cards and events` : '', bill.riceSurcharge ? `+${bill.riceSurcharge} for armies in the field` : '']
+    .filter(Boolean)
+    .join(', ');
   log(
     state,
     data,
-    `${data.clans[clan].name} pays upkeep: ${bill.rice} rice for ${bill.landUnits} land units, ${bill.money} money for ${bill.ships} ships.`,
+    `${data.clans[clan].name} pays upkeep: ${rice} rice for ${bill.landUnits} land units${adj ? ` (${adj})` : ''}, ${bill.money} money for ${bill.ships} ships.`,
   );
 }
 
@@ -237,40 +257,38 @@ function winterTurmoil(state: GameState, data: GameData): void {
 }
 
 function alliances(state: GameState, _data: GameData): void {
-  // TODO(M3): peaceful alliance exits in Winter.
+  alliancesStep(state);
   state.step = 'seasonEnd';
 }
 
 function seasonEnd(state: GameState, data: GameData): void {
   const winter = currentSeason(state, data) === 'winter';
 
-  // TODO(M3): agendas checked at end of season (e.g. Envoy to the Capital), market price drop.
+  // Season-end bookkeeping for agendas, and the market gets cheaper.
+  const kyotoNeighbors = data.provinceById[data.rules.game.kyoto]?.neighbors ?? [];
+  for (const id of state.seats) {
+    const c = clanState(state, id);
+    if (kyotoNeighbors.some((p) => unitsAt(state, p, id) > 0)) c.envoyReady = true;
+    if (c.ally) c.allianceSeasons++;
+  }
+  marketDrop(state, data);
 
   const dom = checkDomination(state, data);
   if (dom) return endGame(state, data, dom);
 
-  if (state.eraEnding) {
-    if (state.era >= data.rules.game.eras) return endGame(state, data, finalVictory(state, data));
-    startNextEra(state, data);
-  }
+  const newEra = state.eraEnding;
+  if (newEra && state.era >= data.rules.game.eras) return endGame(state, data, finalVictory(state, data));
   if (winter && state.year >= data.rules.game.yearCap) return endGame(state, data, finalVictory(state, data));
 
   if (winter) {
     state.year++;
     state.seasonIndex = 0;
+    state.mods.year = { tradeBonus: 0 };
   } else {
     state.seasonIndex++;
   }
   state.firstSeat = (state.firstSeat + 1) % state.seats.length;
-  state.step = 'seasonStart';
-}
-
-function startNextEra(state: GameState, data: GameData): void {
-  state.era++;
-  state.turmoil = 0;
-  state.eraEnding = false;
-  log(state, data, `Era ${state.era} begins. Turmoil resets to 0.`);
-  // TODO(M3): discard hands down to one card, clear the market, run the era draft.
+  state.step = newEra ? 'eraEnd' : 'seasonStart';
 }
 
 function endGame(state: GameState, data: GameData, victory: NonNullable<GameState['winner']>): void {

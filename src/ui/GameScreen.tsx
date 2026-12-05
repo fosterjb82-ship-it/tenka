@@ -3,6 +3,7 @@ import { activeClan, defaultData as data, type Battle, type GameState, type Unit
 import { Board, type Highlight } from './Board';
 import { countUnits, marchTargets, navalTargets, placeName, seaMarchTargets, type Target } from './logic';
 import type { Region } from './mask';
+import { HandPanel, MarketPanel } from './Cards';
 import { AttackConfirm, BattleReport, DecisionModal, EndScreen } from './Modals';
 import { ClanName, ClanPanel, ClansTable, EconomyButtons, fortifyButton, Log, MusterPanel, TopBar, UnitPicker } from './Panels';
 import { download, humanClan, parseSave, serializeSave, useGame } from './useGame';
@@ -117,7 +118,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
                       <UnitPicker data={data} max={readyHere} value={picked} onChange={setPicked} />
                       <div className="mode">
                         <button className={mode === 'march' ? 'on' : ''} onClick={() => setMode('march')}>March</button>
-                        {coastal && <button className={mode === 'sea' ? 'on' : ''} onClick={() => setMode('sea')}>Sea March</button>}
+                        {coastal && <button className={mode === 'sea' ? 'on' : ''} disabled={game.mods.season.noSea} title={game.mods.season.noSea ? 'No Sea March this season (Typhoon)' : ''} onClick={() => setMode('sea')}>Sea March</button>}
                       </div>
                       <p className="small muted">{targets.length ? `Click a highlighted ${mode === 'sea' ? 'landing ' : ''}province (red = battle).` : countUnits(picked) ? `No ${mode === 'sea' ? 'Sea March' : 'March'} targets for this selection.` : 'Choose units to move.'}</p>
                     </>
@@ -158,7 +159,9 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
           </div>
         </section>
 
-        <ClansTable game={game} data={data} />
+        {me && <HandPanel game={game} data={data} clan={me} myTurn={myTurn} apply={apply} />}
+        <MarketPanel game={game} data={data} clan={me} myTurn={myTurn} apply={apply} />
+        <ClansTable game={game} data={data} me={me} myTurn={myTurn} apply={apply} />
         <Log game={game} />
         <section className="panel footer small">
           <button onClick={() => download(`tenka-save-y${game.year}.json`, serializeSave(game))}>Save to file</button>
@@ -182,7 +185,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
         </section>
       </div>
 
-      {myDecision && !report && <DecisionModal key={`${game.log.length}`} game={game} data={data} decision={myDecision} apply={apply} />}
+      {myDecision && !report && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
       {confirm && (
         <AttackConfirm game={game} data={data} target={confirm} onCancel={() => setConfirm(null)}
           onConfirm={() => { const ok = apply(confirm.action); setConfirm(null); if (ok) select(null); }} />

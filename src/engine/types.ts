@@ -56,6 +56,72 @@ export interface ClanState {
   daimyoAwaitingReturn: boolean;
   /** No castle to return the daimyo to: out of the race for Kyoto, keeps playing. */
   outOfKyotoRace: boolean;
+
+  // ---- Cards (M3) ----
+  /** Card ids in hand (secret from other players). Duplicates are separate copies. */
+  hand: string[];
+  /** Upgrade cards in play. */
+  upgrades: string[];
+  /** Battles won as attacker or defender this era (Proven in Battle). */
+  battlesWon: number;
+  /** Beat the clan with the most provinces in a battle this era (Humble the Mighty). */
+  beatLeader: boolean;
+  /** Had units next to Kyoto at the end of a season this era (Envoy to the Capital). */
+  envoyReady: boolean;
+  /** Seasons in a row in the current alliance (Years as a Hostage). */
+  allianceSeasons: number;
+  /** Extra dice for the next battle in Kyoto (Envoy to the Capital). */
+  kyotoDice: number;
+}
+
+/** Which optional systems a game uses. Tests of the core rules switch them off. */
+export interface GameOptions {
+  cards: boolean;
+  events: boolean;
+}
+
+export interface MarketSlot {
+  card: string;
+  price: number;
+}
+
+export interface DraftState {
+  /** Picks made so far (each clan keeps one per pick). */
+  picks: number;
+  /** The packet each clan is choosing from now. */
+  packets: Partial<Record<ClanId, string[]>>;
+  /** This pick's choices, applied together once every clan has chosen. */
+  chosen: Partial<Record<ClanId, string>>;
+}
+
+/** Temporary effects from events, each with its own lifetime. */
+export interface Modifiers {
+  /** Cleared at the start of each season. */
+  season: {
+    noMarchInto: string[];
+    noSea: boolean;
+    /** Ashigaru cost no rice, up to this many per Muster. */
+    peasantLevy: number;
+    marketDiscount: number;
+    /** Up to this many samurai per Muster may be paid in money instead of rice. */
+    roninForHire: number;
+    harshWinter: number;
+    upkeepDiscount: number;
+    famine: boolean;
+  };
+  /** Cleared after the next Harvest. */
+  harvest: { riceProvinceBonus: number; ricePenalty: number };
+  /** Cleared when the year ends. */
+  year: { tradeBonus: number };
+  /** Moved into `season` at the start of next Spring. */
+  nextSpring: { noMarchInto: string[] };
+}
+
+export interface EventState {
+  decks: Record<Season, string[]>;
+  discards: Record<Season, string[]>;
+  /** This season's event card. */
+  current: string | null;
 }
 
 export type Step =
@@ -68,6 +134,9 @@ export type Step =
   | 'winterTurmoil'
   | 'alliances'
   | 'seasonEnd'
+  | 'eraEnd'
+  | 'eraStart'
+  | 'draft'
   | 'battle'
   | 'gameOver';
 
@@ -78,7 +147,12 @@ export type Decision =
   | { type: 'support'; clan: ClanId; battle: number; sides: Side[] }
   | { type: 'reroll'; clan: ClanId; battle: number; side: Side }
   | { type: 'casualties'; clan: ClanId; battle: number; side: Side; count: number }
-  | { type: 'retreat'; clan: ClanId; battle: number; options: string[] };
+  | { type: 'retreat'; clan: ClanId; battle: number; options: string[] }
+  | { type: 'draftPick'; clan: ClanId; pick: number }
+  | { type: 'tactic'; clan: ClanId; battle: number; side: Side }
+  | { type: 'keepCard'; clan: ClanId }
+  | { type: 'allianceOffer'; clan: ClanId; from: ClanId }
+  | { type: 'allianceExit'; clan: ClanId };
 
 // ---- Battles ---------------------------------------------------------------
 
@@ -126,7 +200,15 @@ export interface Battle {
   /** The attacking army, held off the board until the battle ends. */
   army: UnitCounts;
   supporters: { clan: ClanId; side: Side }[];
-  stage: 'support' | 'roll' | 'resolve' | 'rout' | 'finish';
+  stage: 'support' | 'tactics' | 'roll' | 'resolve' | 'rout' | 'finish';
+  /** Tactic card each side played (null: none), revealed before the roll. */
+  tactics: Record<Side, string | null>;
+  /** Tactics cancelled by the other side's card. */
+  cancelled: Side[];
+  /** Supporters whose dice are cancelled (Turncoat). */
+  silenced: ClanId[];
+  /** Units routed by this battle and where they ended up (Ruthless Pursuit). */
+  routed: BattleUnitRef[];
   dice: Record<Side, Die[]>;
   rerolled: Record<Side, boolean>;
   outcome: BattleOutcome | null;
@@ -150,7 +232,8 @@ export interface Victory {
 }
 
 export interface GameState {
-  version: 1;
+  version: 2;
+  options: GameOptions;
   seed: number;
   /** Current RNG state (mulberry32). */
   rng: number;
@@ -186,6 +269,13 @@ export interface GameState {
   nextBattleId: number;
 
   pending: Decision[];
+
+  // ---- Cards and events (M3) ----
+  market: MarketSlot[];
+  draft: DraftState | null;
+  events: EventState;
+  mods: Modifiers;
+
   winner: Victory | null;
   log: LogEntry[];
 }
@@ -194,7 +284,8 @@ export interface GameState {
 
 export type Action =
   | { type: 'rest'; clan: ClanId }
-  | { type: 'muster'; clan: ClanId; province: string; units: UnitCounts }
+  /** `ronin`: samurai paid in money instead of rice (Ronin for Hire). */
+  | { type: 'muster'; clan: ClanId; province: string; units: UnitCounts; ronin?: number }
   | { type: 'fortify'; clan: ClanId; province: string }
   | { type: 'sellRice'; clan: ClanId; money: number }
   | { type: 'kyotoFirst'; clan: ClanId; goFirst: boolean }
@@ -209,7 +300,20 @@ export type Action =
   /** Daimyo reroll: indices into your side's dice ([] to keep them all). */
   | { type: 'reroll'; clan: ClanId; dice: number[] }
   | { type: 'casualties'; clan: ClanId; picks: BattleUnitRef[] }
-  | { type: 'retreat'; clan: ClanId; to: string };
+  | { type: 'retreat'; clan: ClanId; to: string }
+  | { type: 'draftPick'; clan: ClanId; card: string }
+  /** Answer to a tactic decision: a card from hand, or null to play none. */
+  | { type: 'tactic'; clan: ClanId; card: string | null }
+  | { type: 'keepCard'; clan: ClanId; card: string | null }
+  | { type: 'allianceOffer'; clan: ClanId; accept: boolean }
+  | { type: 'allianceExit'; clan: ClanId; leave: boolean }
+  /** Buy market card `index`. */
+  | { type: 'trade'; clan: ClanId; index: number }
+  /** Play an upgrade from hand. */
+  | { type: 'develop'; clan: ClanId; card: string }
+  | { type: 'proposeAlliance'; clan: ClanId; target: ClanId }
+  /** Reveal a completed agenda (free action). Extra fields for rewards that need a choice. */
+  | { type: 'playAgenda'; clan: ClanId; card: string; province?: string; marketIndex?: number; target?: ClanId };
 
 export interface Removal {
   /** Province id or sea zone id. */
@@ -232,6 +336,8 @@ export interface PlayerSetup {
 export interface GameConfig {
   seed: number;
   players: PlayerSetup[];
+  /** Defaults: everything on. */
+  options?: Partial<GameOptions>;
 }
 
 export class EngineError extends Error {

@@ -1,0 +1,369 @@
+{
+  "cards": [
+    {
+      "id": "okehazama",
+      "clan": "oda",
+      "era": 1,
+      "name": "Okehazama",
+      "type": "tactic",
+      "side": "attacker",
+      "effects": [
+        {
+          "type": "cancelTactic"
+        },
+        {
+          "type": "cancelSupport"
+        }
+      ],
+      "text": "Attacker only. The defender's tactic and supporters are cancelled.",
+      "value": 5,
+      "copies": 1
+    },
+    {
+      "id": "nagashino_volley",
+      "clan": "oda",
+      "era": 2,
+      "name": "Nagashino Volley",
+      "type": "tactic",
+      "side": "either",
+      "effects": [
+        {
+          "type": "casualtyOn",
+          "faces": [
+            5
+          ]
+        }
+      ],
+      "text": "Your units cause casualties on 5–6.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "tenka_fubu",
+      "clan": "oda",
+      "era": 3,
+      "name": "Tenka Fubu",
+      "type": "agenda",
+      "condition": {
+        "type": "tenkaFubu"
+      },
+      "reward": [
+        {
+          "type": "musterFree",
+          "unit": "samurai",
+          "count": 1,
+          "where": "everyCastle"
+        }
+      ],
+      "text": "Control Kyoto and 2 other castles within two provinces of it: muster 1 free samurai at every castle you control.",
+      "value": 5,
+      "copies": 1
+    },
+    {
+      "id": "years_as_a_hostage",
+      "clan": "tokugawa",
+      "era": 1,
+      "name": "Years as a Hostage",
+      "type": "agenda",
+      "condition": {
+        "type": "allianceSeasons",
+        "count": 4
+      },
+      "reward": [
+        {
+          "type": "gainMoney",
+          "amount": 3
+        },
+        {
+          "type": "musterFree",
+          "unit": "samurai",
+          "count": 1,
+          "where": "oneCastle"
+        }
+      ],
+      "text": "Stay in one alliance for 4 seasons in a row: gain 3 money and muster 1 free samurai.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "mikawa_retainers",
+      "clan": "tokugawa",
+      "era": 2,
+      "name": "Mikawa Retainers",
+      "type": "upgrade",
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "costModifier",
+          "unit": "samurai",
+          "rice": -1
+        }
+      ],
+      "text": "Samurai cost 1 less rice.",
+      "value": 3,
+      "copies": 1
+    },
+    {
+      "id": "sekigahara",
+      "clan": "tokugawa",
+      "era": 3,
+      "name": "Sekigahara",
+      "type": "tactic",
+      "side": "either",
+      "effects": [
+        {
+          "type": "flipSupporter"
+        }
+      ],
+      "text": "The strongest enemy supporter switches to your side.",
+      "value": 5,
+      "copies": 1
+    },
+    {
+      "id": "furinkazan",
+      "clan": "takeda",
+      "era": 1,
+      "name": "Fūrinkazan",
+      "type": "tactic",
+      "side": "either",
+      "effects": [
+        {
+          "type": "cavalryDiceTotal",
+          "amount": 3
+        }
+      ],
+      "text": "Your cavalry roll 3 dice each.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "kai_gold_mines",
+      "clan": "takeda",
+      "era": 2,
+      "name": "Kai Gold Mines",
+      "type": "upgrade",
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "harvestMoney",
+          "amount": 2
+        }
+      ],
+      "text": "+2 money at each Harvest.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "mountain_fortress",
+      "clan": "takeda",
+      "era": 3,
+      "name": "Mountain Fortress",
+      "type": "upgrade",
+      "cost": {
+        "money": 3
+      },
+      "effects": [
+        {
+          "type": "castleCancel",
+          "amount": 1
+        }
+      ],
+      "text": "Your castles cancel 1 more hit.",
+      "value": 3,
+      "copies": 1
+    },
+    {
+      "id": "salt_to_the_enemy",
+      "clan": "uesugi",
+      "era": 1,
+      "name": "Salt to the Enemy",
+      "type": "agenda",
+      "condition": {
+        "type": "giveRice",
+        "amount": 2
+      },
+      "reward": [
+        {
+          "type": "turmoil",
+          "amount": -1
+        },
+        {
+          "type": "marketFree"
+        }
+      ],
+      "text": "Give a rival 2 rice: turmoil −1 and take any market card free.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "kawanakajima",
+      "clan": "uesugi",
+      "era": 2,
+      "name": "Kawanakajima",
+      "type": "tactic",
+      "side": "either",
+      "effects": [
+        {
+          "type": "killDaimyo"
+        }
+      ],
+      "text": "If you win, the enemy daimyo in the battle is killed, even if he is not the last unit.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "echigo_levy",
+      "clan": "uesugi",
+      "era": 3,
+      "name": "Echigo Levy",
+      "type": "upgrade",
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "homeLevy",
+          "unit": "ashigaru",
+          "count": 1
+        }
+      ],
+      "text": "Each Muster at your home castle adds 1 free ashigaru.",
+      "value": 3,
+      "copies": 1
+    },
+    {
+      "id": "itsukushima",
+      "clan": "mori",
+      "era": 1,
+      "name": "Itsukushima",
+      "type": "tactic",
+      "side": "attacker",
+      "requires": "seaMarch",
+      "effects": [
+        {
+          "type": "preventRetreat"
+        }
+      ],
+      "text": "Attacker by Sea March only. If the defender loses, its units are destroyed instead of routed.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "three_arrows",
+      "clan": "mori",
+      "era": 2,
+      "name": "Three Arrows",
+      "type": "upgrade",
+      "cost": {
+        "money": 3
+      },
+      "effects": [
+        {
+          "type": "noRoutStack",
+          "min": 3
+        }
+      ],
+      "text": "Your stacks of 3 or more units can't be routed.",
+      "value": 3,
+      "copies": 1
+    },
+    {
+      "id": "murakami_pirates",
+      "clan": "mori",
+      "era": 3,
+      "name": "Murakami Pirates",
+      "type": "agenda",
+      "condition": {
+        "type": "tradeZoneShips",
+        "count": 2
+      },
+      "reward": [
+        {
+          "type": "routEnemyShips"
+        },
+        {
+          "type": "gainMoney",
+          "amount": 3
+        }
+      ],
+      "text": "Have ships in 2 trade zones: enemy ships there are routed, and gain 3 money.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "tsurinobuse",
+      "clan": "shimazu",
+      "era": 1,
+      "name": "Tsurinobuse",
+      "type": "tactic",
+      "side": "either",
+      "effects": [
+        {
+          "type": "rerollMisses"
+        }
+      ],
+      "text": "Reroll all your misses once.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "tanegashima_muskets",
+      "clan": "shimazu",
+      "era": 2,
+      "name": "Tanegashima Muskets",
+      "type": "upgrade",
+      "cost": {
+        "money": 3
+      },
+      "effects": [
+        {
+          "type": "unlockUnit",
+          "unit": "arquebusier"
+        },
+        {
+          "type": "costModifier",
+          "unit": "arquebusier",
+          "money": -1
+        }
+      ],
+      "text": "Unlock arquebusiers; they cost 1 less money.",
+      "value": 4,
+      "copies": 1
+    },
+    {
+      "id": "unify_kyushu",
+      "clan": "shimazu",
+      "era": 3,
+      "name": "Unify Kyūshū",
+      "type": "agenda",
+      "condition": {
+        "type": "unifyKyushu",
+        "provinces": [
+          "satsuma",
+          "higo",
+          "hizen"
+        ],
+        "extra": 1
+      },
+      "reward": [
+        {
+          "type": "turmoil",
+          "amount": -2
+        },
+        {
+          "type": "musterFree",
+          "unit": "samurai",
+          "count": 3,
+          "where": "oneCastle"
+        }
+      ],
+      "text": "Control Satsuma, Higo and Hizen plus 1 more province: turmoil −2 and muster 3 free samurai.",
+      "value": 5,
+      "copies": 1
+    }
+  ]
+}

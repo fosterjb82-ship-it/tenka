@@ -1,0 +1,353 @@
+{
+  "spring": [
+    {
+      "id": "calm_spring",
+      "name": "Calm",
+      "copies": 3,
+      "effects": [],
+      "text": "Nothing happens."
+    },
+    {
+      "id": "planting_rains",
+      "name": "Planting Rains",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "harvestRicePerProvince",
+          "amount": 1
+        }
+      ],
+      "text": "Each rice province you control gives +1 rice at the next Harvest."
+    },
+    {
+      "id": "late_frost",
+      "name": "Late Frost",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "harvestRicePenalty",
+          "amount": 1
+        }
+      ],
+      "text": "Each clan gets 1 less rice at the next Harvest (min 0)."
+    },
+    {
+      "id": "peasant_levy",
+      "name": "Peasant Levy",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "peasantLevy",
+          "max": 2
+        }
+      ],
+      "text": "Ashigaru cost 0 rice this season (up to 2 per Muster)."
+    },
+    {
+      "id": "pilgrims_to_ise",
+      "name": "Pilgrims to Ise",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "controllerGains",
+          "province": "ise",
+          "money": 2
+        }
+      ],
+      "text": "The controller of Ise gains 2 money."
+    },
+    {
+      "id": "spring_floods",
+      "name": "Spring Floods",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "noMarchInto",
+          "provinces": [
+            "mino",
+            "owari",
+            "ise"
+          ],
+          "when": "thisSeason"
+        }
+      ],
+      "text": "No March into Mino, Owari or Ise this season."
+    }
+  ],
+  "summer": [
+    {
+      "id": "calm_summer",
+      "name": "Calm",
+      "copies": 2,
+      "effects": [],
+      "text": "Nothing happens."
+    },
+    {
+      "id": "typhoon",
+      "name": "Typhoon",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "noSea"
+        },
+        {
+          "type": "routShips",
+          "zones": [
+            "S1",
+            "S5",
+            "S4"
+          ]
+        }
+      ],
+      "text": "No Sea March or Naval Move this season. Ships in S1, S5 and S4 are routed."
+    },
+    {
+      "id": "drought",
+      "name": "Drought",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "harvestRicePenalty",
+          "amount": 1
+        }
+      ],
+      "text": "Each clan gets 1 less rice at the next Harvest (min 0)."
+    },
+    {
+      "id": "ikko_ikki",
+      "name": "Ikkō-ikki Uprising",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "uprising",
+          "provinces": [
+            "echizen",
+            "kii"
+          ],
+          "units": {
+            "ashigaru": 2
+          }
+        },
+        {
+          "type": "turmoil",
+          "amount": 1
+        }
+      ],
+      "text": "2 neutral ashigaru rise in Echizen or Kii if nobody holds it, else in the holder's weakest empty province, which turns neutral. Turmoil +1."
+    },
+    {
+      "id": "plague_in_camp",
+      "name": "Plague in Camp",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "plague"
+        }
+      ],
+      "text": "Each clan's largest stack loses 1 unit."
+    },
+    {
+      "id": "summer_festival",
+      "name": "Summer Festival",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "allGain",
+          "rice": 1
+        }
+      ],
+      "text": "Every clan gains 1 rice."
+    },
+    {
+      "id": "sea_lanes_open",
+      "name": "Sea Lanes Open",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "tradeBonus",
+          "amount": 1
+        }
+      ],
+      "text": "Trade pays 1 more money per zone this year."
+    }
+  ],
+  "autumn": [
+    {
+      "id": "calm_autumn",
+      "name": "Calm",
+      "copies": 2,
+      "effects": [],
+      "text": "Nothing happens."
+    },
+    {
+      "id": "bountiful_harvest",
+      "name": "Bountiful Harvest",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "harvestRicePerProvince",
+          "amount": 1
+        }
+      ],
+      "text": "Each rice province you control gives +1 rice this Harvest."
+    },
+    {
+      "id": "poor_harvest",
+      "name": "Poor Harvest",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "harvestRicePenalty",
+          "amount": 1
+        }
+      ],
+      "text": "Each clan gets 1 less rice this Harvest (min 0)."
+    },
+    {
+      "id": "nanban_ships",
+      "name": "Nanban Ships Arrive",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "controllerGains",
+          "province": "hizen",
+          "money": 3
+        },
+        {
+          "type": "marketAdd",
+          "card": "arquebus_corps"
+        }
+      ],
+      "text": "The controller of Hizen gains 3 money; an Arquebus Corps card joins the market.",
+      "nanban": true
+    },
+    {
+      "id": "tax_revolt",
+      "name": "Tax Revolt",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "leaderLoses",
+          "money": 2
+        }
+      ],
+      "text": "The clan with the most provinces loses 2 money."
+    },
+    {
+      "id": "merchant_guilds",
+      "name": "Merchant Guilds",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "marketDiscount",
+          "amount": 1
+        }
+      ],
+      "text": "Market cards cost 1 less this season (min 1)."
+    },
+    {
+      "id": "ronin_for_hire",
+      "name": "Ronin for Hire",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "roninForHire",
+          "max": 2
+        }
+      ],
+      "text": "This season, up to 2 samurai per Muster may be paid for in money instead of rice."
+    }
+  ],
+  "winter": [
+    {
+      "id": "calm_winter",
+      "name": "Calm",
+      "copies": 2,
+      "effects": [],
+      "text": "Nothing happens."
+    },
+    {
+      "id": "harsh_winter",
+      "name": "Harsh Winter",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "harshWinter",
+          "rice": 1
+        }
+      ],
+      "text": "Upkeep costs 1 more rice for each of your armies outside your own provinces."
+    },
+    {
+      "id": "heavy_snow",
+      "name": "Heavy Snow",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "noMarchInto",
+          "provinces": [
+            "echigo",
+            "dewa",
+            "mutsu",
+            "etchu",
+            "shinano"
+          ],
+          "when": "nextSpring"
+        }
+      ],
+      "text": "No March into Echigo, Dewa, Mutsu, Etchū or Shinano next Spring."
+    },
+    {
+      "id": "mild_winter",
+      "name": "Mild Winter",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "upkeepDiscount",
+          "rice": 1
+        }
+      ],
+      "text": "Upkeep costs 1 less rice."
+    },
+    {
+      "id": "imperial_edict",
+      "name": "Imperial Edict",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "controllerGains",
+          "province": "kyoto",
+          "money": 2
+        },
+        {
+          "type": "turmoil",
+          "amount": 1
+        }
+      ],
+      "text": "The holder of Kyoto gains 2 money. Turmoil +1."
+    },
+    {
+      "id": "famine",
+      "name": "Famine",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "famine"
+        }
+      ],
+      "text": "Any clan short on upkeep loses 1 extra unit."
+    },
+    {
+      "id": "court_intrigue",
+      "name": "Court Intrigue",
+      "copies": 1,
+      "effects": [
+        {
+          "type": "courtIntrigue",
+          "money": 2
+        }
+      ],
+      "text": "The clan with the most money pays 2 to the clan with the least."
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+{
+  "era": 1,
+  "cards": [
+    {
+      "id": "spear_wall_1",
+      "name": "Spear Wall",
+      "type": "tactic",
+      "era": 1,
+      "copies": 4,
+      "side": "either",
+      "effects": [
+        {
+          "type": "addGuards",
+          "amount": 1
+        }
+      ],
+      "text": "+1 guard. An ashigaru spear hedge (yari-busuma).",
+      "value": 2
+    },
+    {
+      "id": "fierce_assault_1",
+      "name": "Fierce Assault",
+      "type": "tactic",
+      "era": 1,
+      "copies": 3,
+      "side": "attacker",
+      "effects": [
+        {
+          "type": "addDice",
+          "amount": 1
+        }
+      ],
+      "text": "Attacker only. +1 dice.",
+      "value": 2
+    },
+    {
+      "id": "hold_the_castle_1",
+      "name": "Hold the Castle",
+      "type": "tactic",
+      "era": 1,
+      "copies": 2,
+      "side": "defender",
+      "requires": "castle",
+      "effects": [
+        {
+          "type": "castleCancel",
+          "amount": 1
+        }
+      ],
+      "text": "Defender in a castle only. The castle cancels 1 more hit.",
+      "value": 2
+    },
+    {
+      "id": "ambush_1",
+      "name": "Ambush",
+      "type": "tactic",
+      "era": 1,
+      "copies": 3,
+      "side": "either",
+      "effects": [
+        {
+          "type": "casualtyOn",
+          "faces": [
+            5
+          ]
+        }
+      ],
+      "text": "Your 5s also count as casualties.",
+      "value": 3
+    },
+    {
+      "id": "cavalry_charge_1",
+      "name": "Cavalry Charge",
+      "type": "tactic",
+      "era": 1,
+      "copies": 3,
+      "side": "either",
+      "effects": [
+        {
+          "type": "cavalryDice",
+          "amount": 1
+        },
+        {
+          "type": "cavalryPierce"
+        }
+      ],
+      "text": "Your cavalry roll +1 dice each, and their casualties can't be cancelled by guards.",
+      "value": 2
+    },
+    {
+      "id": "ordered_retreat_1",
+      "name": "Ordered Retreat",
+      "type": "tactic",
+      "era": 1,
+      "copies": 3,
+      "side": "defender",
+      "effects": [
+        {
+          "type": "noRout"
+        }
+      ],
+      "text": "Defender only. If you lose, your units retreat without being routed.",
+      "value": 1
+    },
+    {
+      "id": "ruthless_pursuit_1",
+      "name": "Ruthless Pursuit",
+      "type": "tactic",
+      "era": 1,
+      "copies": 3,
+      "side": "either",
+      "effects": [
+        {
+          "type": "destroyRouted",
+          "amount": 1
+        }
+      ],
+      "text": "If you win, destroy 1 routed enemy unit.",
+      "value": 2
+    },
+    {
+      "id": "rally_1",
+      "name": "Rally",
+      "type": "tactic",
+      "era": 1,
+      "copies": 2,
+      "side": "either",
+      "effects": [
+        {
+          "type": "standUp"
+        }
+      ],
+      "text": "Stand up your routed units in the battle.",
+      "value": 1
+    },
+    {
+      "id": "turncoat_1",
+      "name": "Turncoat",
+      "type": "tactic",
+      "era": 1,
+      "copies": 2,
+      "side": "either",
+      "effects": [
+        {
+          "type": "cancelSupporterDice"
+        }
+      ],
+      "text": "Cancel the dice of the strongest enemy supporter.",
+      "value": 2
+    },
+    {
+      "id": "coastal_lord_1",
+      "name": "Coastal Lord",
+      "type": "agenda",
+      "era": 1,
+      "copies": 2,
+      "condition": {
+        "type": "coastalProvinces",
+        "count": 3
+      },
+      "reward": [
+        {
+          "type": "gainMoney",
+          "amount": 3
+        }
+      ],
+      "text": "Control 3 coastal provinces: gain 3 money.",
+      "value": 3
+    },
+    {
+      "id": "breadbasket_1",
+      "name": "Breadbasket",
+      "type": "agenda",
+      "era": 1,
+      "copies": 2,
+      "condition": {
+        "type": "riceProvinces",
+        "count": 3
+      },
+      "reward": [
+        {
+          "type": "gainRice",
+          "amount": 4
+        }
+      ],
+      "text": "Control 3 rice-producing provinces: gain 4 rice.",
+      "value": 3
+    },
+    {
+      "id": "merchant_prince_1",
+      "name": "Merchant Prince",
+      "type": "agenda",
+      "era": 1,
+      "copies": 2,
+      "condition": {
+        "type": "moneyProvinces",
+        "count": 2
+      },
+      "reward": [
+        {
+          "type": "gainMoney",
+          "amount": 4
+        }
+      ],
+      "text": "Control 2 money-producing provinces: gain 4 money.",
+      "value": 3
+    },
+    {
+      "id": "castle_lord_1",
+      "name": "Castle Lord",
+      "type": "agenda",
+      "era": 1,
+      "copies": 2,
+      "condition": {
+        "type": "castles",
+        "count": 3
+      },
+      "reward": [
+        {
+          "type": "musterFree",
+          "unit": "samurai",
+          "count": 2,
+          "where": "oneCastle"
+        }
+      ],
+      "text": "Control 3 castles: muster 2 free samurai at one of your castles.",
+      "value": 3
+    },
+    {
+      "id": "proven_in_battle_1",
+      "name": "Proven in Battle",
+      "type": "agenda",
+      "era": 1,
+      "copies": 2,
+      "condition": {
+        "type": "battlesWon",
+        "count": 2
+      },
+      "reward": [
+        {
+          "type": "turmoil",
+          "amount": -1
+        },
+        {
+          "type": "gainMoney",
+          "amount": 2
+        }
+      ],
+      "text": "Win 2 battles this era: turmoil −1 and gain 2 money.",
+      "value": 3
+    },
+    {
+      "id": "humble_the_mighty_1",
+      "name": "Humble the Mighty",
+      "type": "agenda",
+      "era": 1,
+      "copies": 1,
+      "condition": {
+        "type": "beatLeader"
+      },
+      "reward": [
+        {
+          "type": "marketFree"
+        }
+      ],
+      "text": "Win a battle this era against the clan with the most provinces: take any market card free.",
+      "value": 3
+    },
+    {
+      "id": "envoy_to_the_capital_1",
+      "name": "Envoy to the Capital",
+      "type": "agenda",
+      "era": 1,
+      "copies": 1,
+      "condition": {
+        "type": "envoy"
+      },
+      "reward": [
+        {
+          "type": "gainMoney",
+          "amount": 2
+        },
+        {
+          "type": "kyotoDie",
+          "amount": 1
+        }
+      ],
+      "text": "Have units next to Kyoto at the end of a season: gain 2 money and +1 die in your next battle in Kyoto.",
+      "value": 3
+    },
+    {
+      "id": "granary_1",
+      "name": "Granary",
+      "type": "upgrade",
+      "era": 1,
+      "copies": 2,
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "upkeepModifier",
+          "rice": -1
+        }
+      ],
+      "text": "Winter upkeep costs 1 less rice.",
+      "value": 2
+    },
+    {
+      "id": "mint_1",
+      "name": "Mint",
+      "type": "upgrade",
+      "era": 1,
+      "copies": 2,
+      "cost": {
+        "money": 3
+      },
+      "effects": [
+        {
+          "type": "harvestMoney",
+          "amount": 1
+        }
+      ],
+      "text": "+1 money at each Harvest.",
+      "value": 2
+    },
+    {
+      "id": "training_grounds_1",
+      "name": "Training Grounds",
+      "type": "upgrade",
+      "era": 1,
+      "copies": 2,
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "costModifier",
+          "unit": "samurai",
+          "rice": -1
+        }
+      ],
+      "text": "Samurai cost 1 less rice.",
+      "value": 2
+    },
+    {
+      "id": "shipyard_1",
+      "name": "Shipyard",
+      "type": "upgrade",
+      "era": 1,
+      "copies": 1,
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "costModifier",
+          "unit": "ship",
+          "money": -1
+        },
+        {
+          "type": "extraShipMuster"
+        }
+      ],
+      "text": "Ships cost 1 less money. A Muster at a port may add 1 more ship.",
+      "value": 2
+    },
+    {
+      "id": "stone_walls_1",
+      "name": "Stone Walls",
+      "type": "upgrade",
+      "era": 1,
+      "copies": 2,
+      "cost": {
+        "money": 3
+      },
+      "effects": [
+        {
+          "type": "castleCancel",
+          "amount": 1
+        }
+      ],
+      "text": "Your castles cancel 1 more hit.",
+      "value": 2
+    },
+    {
+      "id": "archers_practice_1",
+      "name": "Archers' Practice",
+      "type": "upgrade",
+      "era": 1,
+      "copies": 2,
+      "cost": {
+        "money": 2
+      },
+      "effects": [
+        {
+          "type": "defendHitFaces",
+          "unit": "ashigaru",
+          "faces": [
+            4
+          ]
+        }
+      ],
+      "text": "Your ashigaru hit on 4–5 when defending.",
+      "value": 2
+    }
+  ]
+}

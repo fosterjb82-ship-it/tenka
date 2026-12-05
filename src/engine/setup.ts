@@ -2,6 +2,7 @@
 
 import { defaultData, type GameData } from './data';
 import { addUnits } from './forces';
+import { freshEventDecks, freshMods } from './events';
 import { advance } from './flow';
 import { nextInt, seedToState } from './rng';
 import {
@@ -45,6 +46,13 @@ export function createGame(config: GameConfig, data: GameData = defaultData): Ga
       allianceBarredUntilEra: 0,
       daimyoAwaitingReturn: false,
       outOfKyotoRace: false,
+      hand: [],
+      upgrades: [],
+      battlesWon: 0,
+      beatLeader: false,
+      envoyReady: false,
+      allianceSeasons: 0,
+      kyotoDice: 0,
     };
   }
 
@@ -56,7 +64,8 @@ export function createGame(config: GameConfig, data: GameData = defaultData): Ga
   for (const z of data.map.seaZones) seaZones[z.id] = { forces: {} };
 
   const state: GameState = {
-    version: 1,
+    version: 2,
+    options: { cards: true, events: true, ...config.options },
     seed: config.seed,
     rng: seedToState(config.seed),
     seats,
@@ -78,6 +87,10 @@ export function createGame(config: GameConfig, data: GameData = defaultData): Ga
     lastBattle: null,
     nextBattleId: 1,
     pending: [],
+    market: [],
+    draft: null,
+    events: { decks: { spring: [], summer: [], autumn: [], winter: [] }, discards: { spring: [], summer: [], autumn: [], winter: [] }, current: null },
+    mods: freshMods(),
     winner: null,
     log: [],
   };
@@ -118,7 +131,9 @@ export function createGame(config: GameConfig, data: GameData = defaultData): Ga
     `New game (seed ${config.seed}): ${seats.map((c) => data.clans[c].name).join(', ')}. ` +
       `${data.clans[seats[state.firstSeat] as ClanId].name} goes first.`,
   );
-  // TODO(M3): Era I draft and Era I clan cards.
+  if (state.options.events) state.events = freshEventDecks(state, data);
+  // Era I opens with the draft, which deals the clan cards too.
+  state.step = state.options.cards ? 'draft' : 'seasonStart';
 
   advance(state, data);
   return state;

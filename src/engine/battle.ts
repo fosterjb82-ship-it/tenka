@@ -3,12 +3,13 @@
 //   support → roll (+ daimyo rerolls) → resolve (casualties) → rout (+ retreat) → finish
 //
 // Each stage may queue decisions; flow.advance() calls runBattle again once
-// they are answered. Tactic cards slot in between support and roll in M3.
+// they are answered. Tactic cards are chosen face down after support and
+// revealed just before the roll.
 
-import { daimyoDice, defaultRerolls, outcome, unitDice } from './combat';
-import type { GameData } from './data';
+import { daimyoDice, defaultRerolls, dieResult, outcome, unitDice, type SideMods } from './combat';
+import type { Effect, GameData } from './data';
 import { addUnits, countOf, ownersAt, removeUnits, totalCount, unitsAt } from './forces';
-import { areAllied, clanState } from './queries';
+import { areAllied, clanState, provinceLeaders, upgradeEffects } from './queries';
 import { rollD6, type RngHolder } from './rng';
 import {
   ARMY,
@@ -25,7 +26,7 @@ import {
   type UnitCounts,
   type UnitType,
 } from './types';
-import { addFallen, addTurmoil, betray, log, setController } from './util';
+import { addFallen, addTurmoil, betray, log, routProof, setController } from './util';
 
 const other = (side: Side): Side => (side === 'attacker' ? 'defender' : 'attacker');
 
@@ -62,6 +63,10 @@ export function startBattle(
     ...b,
     supporters: [],
     stage: 'support',
+    tactics: { attacker: null, defender: null },
+    cancelled: [],
+    silenced: [],
+    routed: [],
     dice: { attacker: [], defender: [] },
     rerolled: { attacker: false, defender: false },
     outcome: null,
@@ -84,10 +89,14 @@ export function runBattle(state: GameState, data: GameData): boolean {
     switch (b.stage) {
       case 'support':
         askSupport(state, data, b);
+        b.stage = 'tactics';
+        break;
+      case 'tactics':
+        askTactics(state, data, b);
         b.stage = 'roll';
         break;
       case 'roll':
-        // TODO(M3): attacker and defender choose tactic cards before the roll.
+        reveal(state, data, b);
         roll(state, data, b);
         b.stage = 'resolve';
         break;
@@ -198,6 +207,142 @@ export function resolveSupport(state: GameState, data: GameData, clan: ClanId, s
   );
 }
 
+// ---- Tactics ---------------------------------------------------------------
+
+function sum(effects: Effect[], type: string): number {
+  return effects.filter((e) => e.type === type).reduce((n, e) => n + (e.amount ?? 0), 0);
+}
+
+/** Effects of the tactic a side played (none if it played none or it was cancelled). */
+export function tacticEffects(data: GameData, b: Battle, side: Side): Effect[] {
+  const card = b.tactics[side];
+  if (!card || b.cancelled.includes(side)) return [];
+  return data.cards[card]?.effects ?? [];
+}
+
+function hasEffect(data: GameData, b: Battle, side: Side, type: string): boolean {
+  return tacticEffects(data, b, side).some((e) => e.type === type);
+}
+
+/** Tactic cards in a clan's hand it may play on this side of this battle. */
+export function playableTactics(state: GameState, data: GameData, b: Battle, side: Side, clan: ClanId): string[] {
+  const hand = state.clans[clan]?.hand ?? [];
+  return [...new Set(hand)].filter((id) => {
+    const c = data.cards[id];
+    if (!c || c.type !== 'tactic') return false;
+    if (c.side && c.side !== 'either' && c.side !== side) return false;
+    if (c.requires === 'castle') return b.kind === 'land' && !!data.provinceById[b.location]?.castle && side === 'defender';
+    if (c.requires === 'seaMarch') return b.kind === 'land' && b.bySea && side === 'attacker';
+    return true;
+  });
+}
+
+function askTactics(state: GameState, data: GameData, b: Battle): void {
+  for (const side of ['attacker', 'defender'] as Side[]) {
+    const clan = mainClan(b, side);
+    if (clan && playableTactics(state, data, b, side, clan).length > 0) {
+      state.pending.push({ type: 'tactic', clan, battle: b.id, side });
+    }
+  }
+}
+
+export function resolveTactic(state: GameState, data: GameData, clan: ClanId, side: Side, card: string | null): void {
+  const b = currentBattle(state);
+  if (card === null) {
+    log(state, data, `${data.clans[clan].name} plays no tactic.`);
+    return;
+  }
+  if (!playableTactics(state, data, b, side, clan).includes(card)) {
+    throw new EngineError(`${data.cards[card]?.name ?? card} can't be played here`);
+  }
+  const hand = clanState(state, clan).hand;
+  hand.splice(hand.indexOf(card), 1);
+  b.tactics[side] = card;
+  log(state, data, `${data.clans[clan].name} plays a tactic card face down.`);
+}
+
+/** The enemy supporter with the most units in the battle. */
+function strongestSupporter(state: GameState, data: GameData, b: Battle, side: Side): ClanId | null {
+  let best: { clan: ClanId; n: number } | null = null;
+  for (const s of b.supporters) {
+    if (s.side !== side || b.silenced.includes(s.clan)) continue;
+    const n = supportUnits(state, data, b, s.clan).reduce((k, r) => k + r.count, 0);
+    if (!best || n > best.n) best = { clan: s.clan, n };
+  }
+  return best?.clan ?? null;
+}
+
+/** Turn the tactics face up and apply what happens before the roll. */
+function reveal(state: GameState, data: GameData, b: Battle): void {
+  const sides: Side[] = ['attacker', 'defender'];
+  for (const side of sides) {
+    const card = b.tactics[side];
+    if (card) log(state, data, `${side === 'attacker' ? 'Attacker' : 'Defender'} reveals ${data.cards[card]?.name}: ${data.cards[card]?.text}`);
+  }
+  // Cancelling comes first: a cancelled card does nothing.
+  for (const side of sides) {
+    const foe = other(side);
+    const foeCard = b.tactics[foe];
+    for (const e of tacticEffects(data, b, side)) {
+      if (e.type !== 'cancelTactic' || !foeCard || b.cancelled.includes(foe)) continue;
+      if (e.card && !foeCard.startsWith(e.card)) continue;
+      b.cancelled.push(foe);
+      log(state, data, `${data.cards[foeCard]?.name} is cancelled.`);
+    }
+  }
+  for (const side of sides) {
+    const foe = other(side);
+    for (const e of tacticEffects(data, b, side)) {
+      if (e.type === 'cancelSupport') {
+        const gone = b.supporters.filter((s) => s.side === foe);
+        b.supporters = b.supporters.filter((s) => s.side !== foe);
+        for (const s of gone) log(state, data, `${data.clans[s.clan].name}'s support is cancelled.`);
+      } else if (e.type === 'flipSupporter') {
+        const turn = strongestSupporter(state, data, b, foe);
+        const entry = b.supporters.find((s) => s.clan === turn);
+        if (turn && entry) {
+          entry.side = side;
+          log(state, data, `${data.clans[turn].name} switches sides!`);
+        }
+      } else if (e.type === 'cancelSupporterDice') {
+        const quiet = strongestSupporter(state, data, b, foe);
+        if (quiet) {
+          b.silenced.push(quiet);
+          log(state, data, `${data.clans[quiet].name}'s supporting dice are cancelled.`);
+        }
+      } else if (e.type === 'standUp' && side === 'defender' && b.defender !== NEUTRAL) {
+        const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
+        const routed = { ...(f?.routed ?? {}) };
+        if (totalCount(routed) > 0) {
+          for (const unit of UNIT_TYPES) {
+            const n = countOf(routed, unit);
+            if (n > 0) removeUnits(state, b.location, b.defender, unit, n, true);
+          }
+          addUnits(state, b.location, b.defender, routed);
+          log(state, data, `${data.clans[b.defender].name} rallies ${describe(routed, data)}.`);
+        }
+      }
+    }
+  }
+}
+
+/** How a side's dice count: its tactic, plus upgrades in play. */
+export function sideMods(state: GameState, data: GameData, b: Battle, side: Side): SideMods {
+  const effects = tacticEffects(data, b, side);
+  const owner = side === 'attacker' ? b.attacker : b.defender;
+  const mods: SideMods = {
+    owner,
+    guards: sum(effects, 'addGuards'),
+    casualtyFaces: effects.filter((e) => e.type === 'casualtyOn').flatMap((e) => e.faces ?? []),
+    pierce: effects.some((e) => e.type === 'cavalryPierce') ? ['cavalry'] : [],
+    ashigaruHitFaces: [],
+  };
+  if (side === 'defender' && owner !== NEUTRAL) {
+    for (const e of upgradeEffects(state, owner, data, 'defendHitFaces')) mods.ashigaruHitFaces!.push(...(e.faces ?? []));
+  }
+  return mods;
+}
+
 // ---- Dice ------------------------------------------------------------------
 
 interface RollGroup {
@@ -205,15 +350,24 @@ interface RollGroup {
   units: UnitCounts;
   attacking: boolean;
   daimyo: boolean;
+  /** Extra dice from cards (rolled as samurai on land, ships at sea). */
+  bonus?: number;
+  bonusAs?: UnitType;
+  /** Cavalry: extra dice each, or a fixed number each. */
+  cavalryAdd?: number;
+  cavalryTotal?: number;
 }
 
 function rollGroups(rng: RngHolder, data: GameData, groups: RollGroup[]): Die[] {
   const dice: Die[] = [];
   for (const g of groups) {
     for (const unit of UNIT_TYPES) {
-      const n = countOf(g.units, unit) * unitDice(data, g.owner, unit, g.attacking);
+      let each = unitDice(data, g.owner, unit, g.attacking);
+      if (unit === 'cavalry') each = g.cavalryTotal ?? each + (g.cavalryAdd ?? 0);
+      const n = countOf(g.units, unit) * each;
       for (let i = 0; i < n; i++) dice.push({ owner: g.owner, unit, face: rollD6(rng) });
     }
+    for (let i = 0; i < (g.bonus ?? 0); i++) dice.push({ owner: g.owner, unit: g.bonusAs ?? 'samurai', face: rollD6(rng) });
     if (g.daimyo) {
       for (let i = 0; i < daimyoDice(data, g.owner); i++) dice.push({ owner: g.owner, unit: 'daimyo', face: rollD6(rng) });
     }
@@ -223,14 +377,26 @@ function rollGroups(rng: RngHolder, data: GameData, groups: RollGroup[]): Die[] 
 
 function sideGroups(state: GameState, data: GameData, b: Battle, side: Side): RollGroup[] {
   const groups: RollGroup[] = [];
-  if (side === 'attacker') {
-    groups.push({ owner: b.attacker, units: b.army, attacking: true, daimyo: hasReadyDaimyo(state, b, side) });
-  } else {
-    const ready = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender]?.ready ?? {};
-    groups.push({ owner: b.defender, units: ready, attacking: false, daimyo: hasReadyDaimyo(state, b, side) });
-  }
+  const main: RollGroup =
+    side === 'attacker'
+      ? { owner: b.attacker, units: b.army, attacking: true, daimyo: hasReadyDaimyo(state, b, side) }
+      : {
+          owner: b.defender,
+          units: (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender]?.ready ?? {},
+          attacking: false,
+          daimyo: hasReadyDaimyo(state, b, side),
+        };
+  const effects = tacticEffects(data, b, side);
+  main.bonus = sum(effects, 'addDice');
+  main.bonusAs = b.kind === 'naval' ? 'ship' : 'samurai';
+  main.cavalryAdd = sum(effects, 'cavalryDice');
+  const total = effects.find((e) => e.type === 'cavalryDiceTotal');
+  if (total) main.cavalryTotal = total.amount ?? 3;
+  const clan = mainClan(b, side);
+  if (clan && b.location === data.rules.game.kyoto) main.bonus += state.clans[clan]?.kyotoDice ?? 0;
+  groups.push(main);
   for (const s of b.supporters) {
-    if (s.side !== side) continue;
+    if (s.side !== side || b.silenced.includes(s.clan)) continue;
     const units: UnitCounts = {};
     for (const r of supportUnits(state, data, b, s.clan)) units[r.unit] = (units[r.unit] ?? 0) + r.count;
     groups.push({ owner: s.clan, units, attacking: false, daimyo: false });
@@ -246,6 +412,15 @@ function roll(state: GameState, data: GameData, b: Battle): void {
   for (const side of ['attacker', 'defender'] as Side[]) {
     b.dice[side] = rollGroups(state, data, sideGroups(state, data, b, side));
     log(state, data, `${side === 'attacker' ? 'Attacker' : 'Defender'} rolls ${b.dice[side].length} dice: ${faces(b.dice[side])}.`);
+  }
+  for (const side of ['attacker', 'defender'] as Side[]) {
+    if (!hasEffect(data, b, side, 'rerollMisses')) continue;
+    const mods = sideMods(state, data, b, side);
+    const misses = b.dice[side].flatMap((d, i) =>
+      d.owner === mods.owner && dieResult(data, d.unit, d.face, mods) === 'miss' ? [i] : [],
+    );
+    for (const i of misses) (b.dice[side][i] as Die).face = rollD6(state);
+    if (misses.length) log(state, data, `${side === 'attacker' ? 'Attacker' : 'Defender'} rerolls ${misses.length} misses: now ${faces(b.dice[side])}.`);
   }
   for (const side of ['attacker', 'defender'] as Side[]) {
     const clan = mainClan(b, side);
@@ -276,13 +451,15 @@ function castleCancel(state: GameState, data: GameData, b: Battle): number {
   if (b.kind !== 'land' || !data.provinceById[b.location]?.castle) return 0;
   const prov = state.provinces[b.location];
   // The castle defends whoever holds it; defenders always control the province they stand in.
-  // TODO(M3): Stone Walls, Mountain Fortress and Hold the Castle add to this.
-  return prov && prov.controller === b.defender ? prov.fortify : 0;
+  if (!prov || prov.controller !== b.defender) return 0;
+  let cancel = prov.fortify + sum(tacticEffects(data, b, 'defender'), 'castleCancel');
+  if (b.defender !== NEUTRAL) cancel += sum(upgradeEffects(state, b.defender, data, 'castleCancel'), 'castleCancel');
+  return cancel;
 }
 
 function resolve(state: GameState, data: GameData, b: Battle): void {
   const castle = castleCancel(state, data, b);
-  b.outcome = outcome(data, b.dice, castle);
+  b.outcome = outcome(data, b.dice, castle, { attacker: sideMods(state, data, b, 'attacker'), defender: sideMods(state, data, b, 'defender') });
   const o = b.outcome;
   log(
     state,
@@ -411,15 +588,37 @@ export function retreatOptions(state: GameState, data: GameData, b: Battle, clan
 }
 
 function routInPlace(state: GameState, data: GameData, b: Battle, clan: ClanId): void {
-  for (const r of supportUnits(state, data, b, clan)) {
-    removeUnits(state, r.location, clan, r.unit, r.count);
-    addUnits(state, r.location, clan, { [r.unit]: r.count }, true);
+  const byLocation = new Map<string, BattleUnitRef[]>();
+  for (const r of supportUnits(state, data, b, clan)) byLocation.set(r.location, [...(byLocation.get(r.location) ?? []), r]);
+  for (const [location, refs] of byLocation) {
+    if (routProof(state, data, clan, refs.reduce((n, r) => n + r.count, 0))) continue;
+    for (const r of refs) {
+      removeUnits(state, r.location, clan, r.unit, r.count);
+      addUnits(state, r.location, clan, { [r.unit]: r.count }, true);
+      b.routed.push({ ...r, location, routed: true });
+    }
+  }
+}
+
+/** Winner-side effects that need the outcome: battles won, Humble the Mighty, Kawanakajima. */
+function afterOutcome(state: GameState, data: GameData, b: Battle, winner: Side): void {
+  const win = mainClan(b, winner);
+  const lose = mainClan(b, other(winner));
+  if (win) {
+    const c = clanState(state, win);
+    c.battlesWon++;
+    if (lose && provinceLeaders(state).includes(lose)) c.beatLeader = true;
+  }
+  if (lose && hasEffect(data, b, winner, 'killDaimyo')) {
+    const ref: BattleUnitRef | undefined = sideUnits(state, data, b, other(winner)).find((r) => r.owner === lose && r.unit === 'daimyo');
+    if (ref) destroy(state, data, b, { ...ref, count: 1 });
   }
 }
 
 function rout(state: GameState, data: GameData, b: Battle): void {
   const o = b.outcome as NonNullable<Battle['outcome']>;
   const loser = other(o.winner);
+  afterOutcome(state, data, b, o.winner);
   log(
     state,
     data,
@@ -431,22 +630,37 @@ function rout(state: GameState, data: GameData, b: Battle): void {
 
   if (loser === 'attacker') {
     if (totalCount(b.army) > 0) {
-      addUnits(state, b.origin, b.attacker, b.army, true);
-      log(state, data, `${data.clans[b.attacker].name}'s army falls back, routed, to ${placeName(data, b.origin)}.`);
+      const standing = routProof(state, data, b.attacker, totalCount(b.army));
+      addUnits(state, b.origin, b.attacker, b.army, !standing);
+      if (!standing) {
+        for (const unit of UNIT_TYPES) {
+          const n = countOf(b.army, unit);
+          if (n > 0) b.routed.push({ owner: b.attacker, location: b.origin, unit, routed: true, count: n });
+        }
+      }
+      log(state, data, `${data.clans[b.attacker].name}'s army falls back${standing ? ' in good order' : ', routed,'} to ${placeName(data, b.origin)}.`);
     }
     b.army = {};
     return;
   }
 
-  // The defender lost: routed units are destroyed, the rest are routed and retreat.
+  // The defender lost.
+  if (hasEffect(data, b, 'attacker', 'preventRetreat')) {
+    log(state, data, `${ownerName(data, b.defender)} can't retreat: every unit is destroyed.`);
+    destroyAll(state, data, b, true);
+    return;
+  }
+  // Routed units are destroyed (not with Ordered Retreat); the rest are routed and retreat.
   const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
-  for (const unit of UNIT_TYPES) {
-    const n = countOf(f?.routed, unit);
-    if (n > 0) destroy(state, data, b, { owner: b.defender, location: b.location, unit, routed: true, count: n });
+  if (!hasEffect(data, b, 'defender', 'noRout')) {
+    for (const unit of UNIT_TYPES) {
+      const n = countOf(f?.routed, unit);
+      if (n > 0) destroy(state, data, b, { owner: b.defender, location: b.location, unit, routed: true, count: n });
+    }
   }
   if (unitsAt(state, b.location, b.defender) === 0) return;
   if (b.defender === NEUTRAL) {
-    if (data.rules.battle.neutralLosersDestroyed) destroyAll(state, data, b);
+    if (data.rules.battle.neutralLosersDestroyed) destroyAll(state, data, b, true);
     return;
   }
   const options = retreatOptions(state, data, b, b.defender);
@@ -460,13 +674,18 @@ function rout(state: GameState, data: GameData, b: Battle): void {
   }
 }
 
-function destroyAll(state: GameState, data: GameData, b: Battle): void {
-  const ready = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender]?.ready ?? {};
+/** Destroy the defender's units in the battle (ready, and routed too if asked). */
+function destroyAll(state: GameState, data: GameData, b: Battle, routedToo = false): void {
+  const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
+  const ready = { ...(f?.ready ?? {}) };
+  const routed = { ...(f?.routed ?? {}) };
   // Daimyo last, so his death is logged after his army's.
   const order = [...UNIT_TYPES.filter((t) => t !== 'daimyo'), 'daimyo' as const];
   for (const unit of order) {
     const n = countOf(ready, unit);
     if (n > 0) destroy(state, data, b, { owner: b.defender, location: b.location, unit, routed: false, count: n });
+    const m = routedToo ? countOf(routed, unit) : 0;
+    if (m > 0) destroy(state, data, b, { owner: b.defender, location: b.location, unit, routed: true, count: m });
   }
 }
 
@@ -476,13 +695,26 @@ export function resolveRetreat(state: GameState, data: GameData, clan: ClanId, o
 }
 
 function retreat(state: GameState, data: GameData, b: Battle, clan: ClanId, to: string): void {
-  const ready = { ...((state.provinces[b.location] ?? state.seaZones[b.location])?.forces[clan]?.ready ?? {}) };
+  const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[clan];
+  const ready = { ...(f?.ready ?? {}) };
+  const routed = { ...(f?.routed ?? {}) };
+  // Ordered Retreat: the units leave standing. Three Arrows: big stacks stay standing.
+  const standing = hasEffect(data, b, 'defender', 'noRout') || routProof(state, data, clan, totalCount(ready));
   for (const unit of UNIT_TYPES) {
     const n = countOf(ready, unit);
     if (n > 0) removeUnits(state, b.location, clan, unit, n);
+    const m = countOf(routed, unit);
+    if (m > 0) removeUnits(state, b.location, clan, unit, m, true);
   }
-  addUnits(state, to, clan, ready, true);
-  log(state, data, `${data.clans[clan].name} retreats, routed, to ${placeName(data, to)}.`);
+  addUnits(state, to, clan, ready, !standing);
+  if (totalCount(routed) > 0) addUnits(state, to, clan, routed, true);
+  if (!standing) {
+    for (const unit of UNIT_TYPES) {
+      const n = countOf(ready, unit);
+      if (n > 0) b.routed.push({ owner: clan, location: to, unit, routed: true, count: n });
+    }
+  }
+  log(state, data, `${data.clans[clan].name} retreats${standing ? ' in good order' : ', routed,'} to ${placeName(data, to)}.`);
   if (b.kind === 'land' && data.rules.battle.retreatTakesControl && ownersAt(state, to).length === 1) {
     setController(state, data, to, clan);
   }
@@ -494,9 +726,31 @@ function finish(state: GameState, data: GameData, b: Battle): void {
     addUnits(state, b.location, b.attacker, b.army);
     if (b.kind === 'land') setController(state, data, b.location, b.attacker);
   }
-  // TODO(M3): Proven in Battle / Humble the Mighty track battles won.
+  pursue(state, data, b, o.winner);
+  if (b.location === data.rules.game.kyoto) {
+    for (const side of ['attacker', 'defender'] as Side[]) {
+      const clan = mainClan(b, side);
+      if (clan) clanState(state, clan).kyotoDice = 0;
+    }
+  }
   state.lastBattle = structuredClone(b);
   state.battle = null;
+}
+
+/** Ruthless Pursuit: the winner destroys routed enemy units from this battle, most valuable first (never a daimyo). */
+function pursue(state: GameState, data: GameData, b: Battle, winner: Side): void {
+  let left = sum(tacticEffects(data, b, winner), 'destroyRouted');
+  if (left === 0) return;
+  const value = (r: BattleUnitRef) => data.units[r.unit].cost.rice + data.units[r.unit].cost.money;
+  const refs = b.routed.filter((r) => r.unit !== 'daimyo').sort((x, y) => value(y) - value(x));
+  for (const r of refs) {
+    if (left === 0) break;
+    const here = (state.provinces[r.location] ?? state.seaZones[r.location])?.forces[r.owner]?.routed;
+    const n = Math.min(left, r.count, countOf(here, r.unit));
+    if (n === 0) continue;
+    destroy(state, data, b, { ...r, count: n });
+    left -= n;
+  }
 }
 
 // ---- Odds ------------------------------------------------------------------
@@ -535,6 +789,10 @@ export function estimateBattle(
     army: attack.army,
     supporters: [],
     stage: 'roll',
+    tactics: { attacker: null, defender: null },
+    cancelled: [],
+    silenced: [],
+    routed: [],
     dice: { attacker: [], defender: [] },
     rerolled: { attacker: false, defender: false },
     outcome: null,
@@ -542,6 +800,7 @@ export function estimateBattle(
   };
   const groups = { attacker: sideGroups(state, data, b, 'attacker'), defender: sideGroups(state, data, b, 'defender') };
   const castle = castleCancel(state, data, b);
+  const mods = { attacker: sideMods(state, data, b, 'attacker'), defender: sideMods(state, data, b, 'defender') };
   const rng: RngHolder = { rng: (state.rng ^ 0x5bd1e995) >>> 0 };
   let wins = 0;
   let aLoss = 0;
@@ -549,9 +808,9 @@ export function estimateBattle(
   for (let i = 0; i < samples; i++) {
     const dice = { attacker: rollGroups(rng, data, groups.attacker), defender: rollGroups(rng, data, groups.defender) };
     for (const side of ['attacker', 'defender'] as Side[]) {
-      if (groups[side][0]?.daimyo) for (const j of defaultRerolls(data, dice[side])) (dice[side][j] as Die).face = rollD6(rng);
+      if (groups[side][0]?.daimyo) for (const j of defaultRerolls(data, dice[side], mods[side])) (dice[side][j] as Die).face = rollD6(rng);
     }
-    const o = outcome(data, dice, castle);
+    const o = outcome(data, dice, castle, mods);
     if (o.winner === 'attacker') wins++;
     aLoss += o.kills.defender;
     dLoss += o.kills.attacker;

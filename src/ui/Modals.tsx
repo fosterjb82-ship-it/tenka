@@ -21,6 +21,7 @@ import {
   type Owner,
   type Side,
 } from '../engine';
+import { AllianceExitModal, AllianceOfferModal, DraftModal, KeepCardModal, TacticModal } from './Cards';
 import { countUnits, placeName, rgb, unitsLabel, type Target } from './logic';
 import { ClanName } from './Panels';
 
@@ -62,11 +63,16 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
         : (game.provinces[b.location] ?? game.seaZones[b.location])?.forces[b.defender]?.ready ?? {};
     const sup = b.supporters.filter((x) => x.side === s);
     const lost = b.losses[s];
+    // Tactics are face down until the dice are rolled.
+    const tactic = b.dice.attacker.length + b.dice.defender.length > 0 ? b.tactics[s] : null;
     return (
       <div className="battle-side">
         <div className="side-title">{s === 'attacker' ? 'Attacker' : 'Defender'}: {ownerLabel(data, who)}</div>
         {!b.outcome && <div className="small">{unitsLabel(units, data)}</div>}
-        {sup.length > 0 && <div className="small">Support: {sup.map((x) => data.clans[x.clan].name).join(', ')}</div>}
+        {sup.length > 0 && <div className="small">Support: {sup.map((x) => `${data.clans[x.clan].name}${b.silenced.includes(x.clan) ? ' (dice cancelled)' : ''}`).join(', ')}</div>}
+        {tactic && (
+          <div className="small">Tactic: <span className={b.cancelled.includes(s) ? 'struck' : ''} title={data.cards[tactic]?.text}>{data.cards[tactic]?.name}</span>{b.cancelled.includes(s) ? ' (cancelled)' : ''}</div>
+        )}
         {b.dice[s].length > 0 && <div><DiceRow data={data} dice={b.dice[s]} /></div>}
         {b.outcome && (
           <div className="small">
@@ -147,7 +153,7 @@ export function DecisionModal({ game, data, decision, apply }: { game: GameState
       return (
         <Modal title="Your army must retreat">
           {game.battle && <BattleSummary game={game} data={data} b={game.battle} />}
-          <p>Your surviving units retreat, routed. Choose where (or click a highlighted province):</p>
+          <p>Your surviving units retreat{game.battle?.tactics.defender?.startsWith('ordered_retreat') && !game.battle.cancelled.includes('defender') ? ' in good order' : ', routed'}. Choose where (or click a highlighted province):</p>
           <div className="buttons">
             {decision.options.map((o) => (
               <button key={o} onClick={() => apply({ type: 'retreat', clan: decision.clan, to: o })}>{placeName(data, o)}</button>
@@ -157,6 +163,16 @@ export function DecisionModal({ game, data, decision, apply }: { game: GameState
       );
     case 'disband':
       return <DisbandModal game={game} data={data} decision={decision} apply={apply} auto={auto} />;
+    case 'draftPick':
+      return <DraftModal game={game} data={data} decision={decision} apply={apply} />;
+    case 'tactic':
+      return <TacticModal game={game} data={data} decision={decision} apply={apply} />;
+    case 'keepCard':
+      return <KeepCardModal game={game} data={data} decision={decision} apply={apply} />;
+    case 'allianceOffer':
+      return <AllianceOfferModal data={data} decision={decision} apply={apply} />;
+    case 'allianceExit':
+      return <AllianceExitModal game={game} data={data} decision={decision} apply={apply} />;
   }
 }
 

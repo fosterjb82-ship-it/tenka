@@ -1,6 +1,6 @@
-// Headless simulation with a placeholder bot (the real AI is M5):
-// grab empty neighbouring provinces, attack when the odds are good, muster
-// when affordable, otherwise rest. Checks board invariants after every action.
+// Headless simulation with the placeholder bot (the real AI is M5), with
+// cards, events and alliances on. Checks board and card invariants after
+// every action and prints per-game averages of card play.
 //
 //   npm run sim -- [games=20] [clans=6] [seed=1] [--no-neutral-turmoil]
 import { botAction } from '../src/ai/bot';
@@ -25,7 +25,10 @@ function checkInvariants(s: GameState): void {
     }
     const c = clanState(s, id);
     if (c.rice < 0 || c.money < 0) throw new Error(`${id} resources negative`);
+    for (const card of [...c.hand, ...c.upgrades]) if (!data.cards[card]) throw new Error(`${id} holds unknown card ${card}`);
   }
+  if (s.market.length > data.rules.market.slots) throw new Error(`market has ${s.market.length} cards`);
+  if (s.step === 'actions' && s.draft) throw new Error('draft still open during actions');
   if (s.step === 'actions' || s.step === 'gameOver') {
     for (const [p, prov] of Object.entries(s.provinces)) {
       const owners = ownersAt(s, p);
@@ -45,6 +48,8 @@ const wins: Record<string, number> = {};
 let totalActions = 0;
 let battles = 0;
 const ends: Record<string, number> = {};
+const cardStats: Record<string, number> = {};
+const count = (key: string, n = 1) => void (cardStats[key] = (cardStats[key] ?? 0) + n);
 for (let g = 0; g < games; g++) {
   let s = createGame({
     seed: seed0 + g,
@@ -60,9 +65,19 @@ for (let g = 0; g < games; g++) {
   battles += s.nextBattleId - 1;
   const w = s.winner!;
   wins[`${w.clan} (${w.type})`] = (wins[`${w.clan} (${w.type})`] ?? 0) + 1;
+  for (const l of s.log) {
+    if (/^(Attacker|Defender) reveals /.test(l.text)) count('tactics played');
+    else if (/ develops /.test(l.text)) count('upgrades developed');
+    else if (/ from the market for /.test(l.text)) count('market cards bought');
+    else if (/ reveals .*:/.test(l.text)) count('agendas completed');
+    else if (/ form an alliance/.test(l.text)) count('alliances formed');
+    else if (/ betrays /.test(l.text)) count('betrayals');
+    else if (/^Event: (?!Calm)/.test(l.text)) count('events (not Calm)');
+  }
   const end = `Era ${s.era}, Year ${s.year}`;
   ends[end] = (ends[end] ?? 0) + 1;
 }
 console.log(`${games} games, ${clans} clans: avg ${(totalActions / games).toFixed(0)} actions and ${(battles / games).toFixed(1)} battles per game`);
 console.table(wins);
 console.table(ends);
+console.table(Object.fromEntries(Object.entries(cardStats).map(([k, v]) => [k, +(v / games).toFixed(1)])));

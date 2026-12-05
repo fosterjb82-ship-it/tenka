@@ -129,3 +129,24 @@ table.clans td, table.clans th { padding: 2px 4px; }
   .board { height: auto; width: 100%; }
   .side-col { max-width: none; }
 }
+
+/* Cards (M3) */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; }
+.card { background: #fffaf0; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.card-tactic { border-left-color: var(--red); }
+.card-agenda { border-left-color: var(--gold); }
+.card-upgrade { border-left-color: #4a7a3a; }
+.card.dim { opacity: .6; }
+.card-head { display: flex; flex-direction: column; }
+.card-type { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.card-text { line-height: 1.3; }
+.card-extra { font-size: 12px; }
+.card-actions { margin-top: auto; padding-top: 3px; }
+.card-actions button { font-size: 12px; padding: 2px 8px; }
+.hand h3, .market h3 { margin: 0 0 2px; }
+.ok { color: #2f6b2a; font-weight: 600; }
+.struck { text-decoration: line-through; }
+.event-banner { margin: 6px 0 2px; padding: 5px 9px; border-radius: 6px; background: #3b2a17; color: var(--paper); }
+.event-banner.calm { background: #fff6; color: var(--muted); }
+.modal .cards { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.clans td button.link { font-size: 12px; }

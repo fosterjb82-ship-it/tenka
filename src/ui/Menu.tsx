@@ -30,7 +30,7 @@ export function Menu({ onStart }: { onStart: (g: GameState) => void }) {
     <div className="menu">
       <div className="menu-card">
         <div className="title"><span className="seal">天下</span><h1>Tenka</h1></div>
-        <p className="muted">Sengoku Japan · playable demo (movement and battles; cards, events and the real AI are coming)</p>
+        <p className="muted">Sengoku Japan · playable demo (cards, events and alliances in; the real AI is coming)</p>
 
         <h2>New game</h2>
         <div className="clan-grid">
