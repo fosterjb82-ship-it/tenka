@@ -666,7 +666,7 @@ function rout(state: GameState, data: GameData, b: Battle): void {
   const options = retreatOptions(state, data, b, b.defender);
   if (options.length === 0) {
     log(state, data, `${data.clans[b.defender].name} has nowhere to retreat.`);
-    destroyAll(state, data, b);
+    destroyAll(state, data, b, true); // routed units too (they survive this far only with Ordered Retreat)
   } else if (options.length === 1) {
     retreat(state, data, b, b.defender, options[0] as string);
   } else {

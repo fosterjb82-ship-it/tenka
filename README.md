@@ -73,6 +73,7 @@ Where the spec leaves a rule open, the engine uses these defaults. Most can be s
 | Naval battles | no support (`battle.navalSupport`) |
 | Ships of different clans | may share a zone (Oda and Tokugawa start in S4); a Naval Move into enemy ships starts a battle |
 | Marching into an ally's province | betrayal, then battle |
+| Turmoil track | 0–15 (spec: 12), so eras last longer (`turmoil.max`) |
 | Taking a neutral castle | doesn't raise turmoil; only castles taken from a clan do (`turmoil.neutralCastleCounts`) |
 | Fallen pile at 6 | the whole pile returns to the pools; neutral units don't count |
 | Daimyo with home lost | returns at the clan's first castle in map order |

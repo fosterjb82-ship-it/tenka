@@ -72,7 +72,7 @@
     "shipsPerMoney": 2
   },
   "turmoil": {
-    "max": 12,
+    "max": 15,
     "winter": 1,
     "castleChange": 1,
     "kyotoChange": 2,

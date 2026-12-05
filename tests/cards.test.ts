@@ -240,6 +240,24 @@ describe('tactics in battle', () => {
   });
 });
 
+describe('Ordered Retreat with nowhere to go', () => {
+  it('destroys the routed units too, so no clans share the province', () => {
+    // Tokugawa holds Mikawa with routed units only, and every neighbour is blocked.
+    const s = edit(hand(oda, 'tokugawa', ['ordered_retreat_1']), (x) => {
+      x.provinces.mikawa!.forces.tokugawa = { ready: {}, routed: { samurai: 3, ashigaru: 3 } };
+      for (const n of data.provinceById.mikawa!.neighbors) {
+        if (n === 'owari') continue;
+        x.provinces[n]!.forces = { neutral: { ready: { ashigaru: 1 }, routed: {} } };
+        x.provinces[n]!.controller = 'neutral';
+      }
+    });
+    // The daimyo stays in Owari, so Tokugawa can't retreat there either.
+    const attack: Action = { type: 'march', clan: 'oda', from: 'owari', to: 'mikawa', units: { samurai: 2, ashigaru: 3 } };
+    const t = settle(rig(s, attack, (x) => x.provinces.mikawa?.controller === 'oda' && x.log.some((l) => /Tokugawa has nowhere to retreat/.test(l.text))));
+    expect(unitsAt(t, 'mikawa', 'tokugawa')).toBe(0);
+  });
+});
+
 describe('events', () => {
   const withEvents = newGame(ALL_CLANS, 1, data, { cards: false, events: true });
   const nextSummer = (id: string) => finishSeason(edit(withEvents, (x) => void (x.events.decks.summer = [id])));
@@ -290,7 +308,7 @@ describe('events', () => {
 
 describe('era change', () => {
   const ending = edit(fullGame(['oda', 'tokugawa', 'takeda']), (x) => {
-    x.turmoil = 12;
+    x.turmoil = 15;
     x.eraEnding = true;
   });
 

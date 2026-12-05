@@ -100,9 +100,9 @@ describe('winter, eras and game end', () => {
     expect(() => applyAction(s, { type: 'rest', clan: 'oda' })).toThrow(/over/);
   });
 
-  it('ends the era when turmoil reaches 12, at the end of that season', () => {
+  it('ends the era when turmoil reaches the max (15), at the end of that season', () => {
     let s = edit(newGame(), (x) => {
-      x.turmoil = 11;
+      x.turmoil = 14;
     });
     s = playUntil(s, (x) => x.year === 2);
     expect(s).toMatchObject({ era: 2, turmoil: 0, eraEnding: false });
@@ -111,7 +111,7 @@ describe('winter, eras and game end', () => {
 
   it('finishes a non-Winter season before changing era', () => {
     let s = edit(newGame(), (x) => {
-      x.turmoil = 12;
+      x.turmoil = 15;
       x.eraEnding = true;
     });
     expect(s.era).toBe(1);
@@ -122,7 +122,7 @@ describe('winter, eras and game end', () => {
   it('ends the game when Era III ends; the Kyoto holder wins (Shogunate)', () => {
     let s = edit(giveKyoto(newGame(), 'mori'), (x) => {
       x.era = 3;
-      x.turmoil = 11;
+      x.turmoil = 14;
     });
     s = playUntil(s, () => false);
     expect(s).toMatchObject({ step: 'gameOver', year: 1, seasonIndex: 3 });
