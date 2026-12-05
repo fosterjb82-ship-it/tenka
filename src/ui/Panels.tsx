@@ -20,7 +20,8 @@ import {
   type UnitType,
 } from '../engine';
 import { allianceButton, EventBanner } from './Cards';
-import { countUnits, placeName, rgb, unitsLabel } from './logic';
+import { countUnits, placeName, rgb } from './logic';
+import { UnitIcon, UnitList } from './UnitIcon';
 import { ClanDetail, UnitDetail } from './Details';
 import { hoverProps } from './Hover';
 
@@ -82,7 +83,7 @@ export function ClanPanel({ game, data, clan }: { game: GameState; data: GameDat
       <div className="small">
         <div>Harvest (Autumn): +{h.rice} rice, +{h.money} money{h.trade.length ? ` (trade ${h.trade.map((t) => t.zone).join(', ')})` : ''}{h.blockaded.length ? `, ${h.blockaded.join(', ')} blockaded` : ''}{h.upgradeMoney ? `, upgrades +${h.upgradeMoney}` : ''}{h.eventRice ? `, event ${h.eventRice > 0 ? '+' : ''}${h.eventRice} rice` : ''}</div>
         <div>Upkeep (Winter): −{u.rice} rice for {u.landUnits} land units{u.riceDiscount ? ` (−${u.riceDiscount} from cards and events)` : ''}{u.riceSurcharge ? ` (+${u.riceSurcharge} Harsh Winter)` : ''}, −{u.money} money for {u.ships} ships</div>
-        <div>Pool: {UNIT_TYPES.filter((t) => t !== 'daimyo').map((t) => `${pool[t]} ${data.units[t].name.toLowerCase()}`).join(', ')}</div>
+        <div>Pool: <UnitList data={data} units={Object.fromEntries(UNIT_TYPES.filter((t) => t !== 'daimyo').map((t) => [t, pool[t]]))} /> <span className="muted">(left to muster)</span></div>
         {c.upgrades.length > 0 && <div>Upgrades: {c.upgrades.map((id) => data.cards[id]?.name).join(', ')}</div>}
         <div>Ally: {c.ally ? `${data.clans[c.ally].name} (${c.allianceSeasons} season${c.allianceSeasons === 1 ? '' : 's'})` : c.allianceBarredUntilEra > game.era ? `none (barred until Era ${c.allianceBarredUntilEra})` : 'none'}{c.daimyoAwaitingReturn ? ' · daimyo returns next Spring' : ''}{c.outOfKyotoRace ? ' · out of the race for Kyoto' : ''}</div>
         <div className="muted">{def.passiveText}</div>
@@ -145,7 +146,7 @@ export function UnitPicker({ data, max, value, onChange, game, clan }: { data: G
         const set = (k: number) => onChange({ ...value, [t]: Math.max(0, Math.min(max[t] ?? 0, k)) });
         return (
           <div key={t} className="picker-row">
-            <span {...(game ? hoverProps(`unit:${t}`, () => <UnitDetail game={game} data={data} unit={t} clan={clan ?? null} />) : {})} className={game ? 'has-detail' : ''}>{data.units[t].name}</span>
+            <span {...(game ? hoverProps(`unit:${t}`, () => <UnitDetail game={game} data={data} unit={t} clan={clan ?? null} />) : {})} className={`unit-name ${game ? 'has-detail' : ''}`}><UnitIcon type={t} size={18} /> {data.units[t].name}</span>
             <button onClick={() => set(n - 1)} disabled={n === 0}>−</button>
             <span className="picker-n">{n}</span>
             <button onClick={() => set(n + 1)} disabled={n >= (max[t] ?? 0)}>+</button>
@@ -184,7 +185,7 @@ export function MusterPanel({ game, data, clan, province, apply }: { game: GameS
       <UnitPicker data={data} max={max} value={units} onChange={setUnits} game={game} clan={clan} />
       <div className="small">
         Cost: {cost.rice} rice, {cost.money} money.{' '}
-        {(Object.keys(max) as UnitType[]).map((t) => `${data.units[t].name} ${each(t).rice ? `${each(t).rice}r` : ''}${each(t).money ? `${each(t).money}m` : ''}${!each(t).rice && !each(t).money ? 'free' : ''}`).join(' · ')}
+        <span className="cost-list">{(Object.keys(max) as UnitType[]).map((t) => <span key={t} title={data.units[t].name}><UnitIcon type={t} size={14} /> {each(t).rice ? `${each(t).rice}r` : ''}{each(t).money ? `${each(t).money}m` : ''}{!each(t).rice && !each(t).money ? 'free' : ''}</span>)}</span>
         {game.mods.season.peasantLevy > 0 && <div>Peasant Levy: up to {game.mods.season.peasantLevy} ashigaru cost no rice.</div>}
       </div>
       {roninMax > 0 && (
@@ -192,7 +193,7 @@ export function MusterPanel({ game, data, clan, province, apply }: { game: GameS
       )}
       {problem && <div className="warn small">{problem}</div>}
       <button className="primary" disabled={countUnits(units) === 0 || problem !== null} onClick={() => apply(action) && setUnits({})}>
-        Muster {countUnits(units) ? unitsLabel(units, data) : ''}
+        Muster {countUnits(units) ? <UnitList data={data} units={units} /> : ''}
       </button>
     </div>
   );

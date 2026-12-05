@@ -226,3 +226,15 @@ table.clans td, table.clans th { padding: 2px 4px; }
 .hl-option { background: rgba(120,200,255,.6); }
 .hl-move { background: #fff; border: 1px solid var(--line); }
 .hl-attack { background: rgba(230,60,50,.8); color: #fff; }
+
+/* Unit icons */
+.unit-icon { display: inline-block; vertical-align: -3px; flex: none; }
+.unit-list { display: inline-flex; flex-wrap: wrap; gap: 2px 7px; align-items: center; vertical-align: -2px; }
+.unit-count { display: inline-flex; align-items: center; gap: 1px; font-weight: 600; white-space: nowrap; }
+.stack-icons { color: #fff; filter: drop-shadow(0 0 1px rgba(0,0,0,.55)); }
+.stack-text { text-anchor: start; }
+.unit-name { display: inline-flex; align-items: center; gap: 4px; }
+.cost-list { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; }
+.die { position: relative; }
+.die .die-unit { position: absolute; top: 1px; left: 1px; opacity: .75; }
+.legend-chip .unit-list { color: #fff; }

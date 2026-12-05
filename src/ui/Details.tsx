@@ -13,10 +13,10 @@ import {
   type GameData,
   type GameState,
   type Owner,
-  type UnitCounts,
   type UnitType,
 } from '../engine';
-import { placeName, rgb, UNIT_LETTER } from './logic';
+import { placeName, rgb } from './logic';
+import { UnitIcon, UnitList } from './UnitIcon';
 
 const ERA = ['I', 'II', 'III'];
 
@@ -34,10 +34,6 @@ function faces(ns: number[]): string {
   const sorted = [...ns].sort((a, b) => a - b);
   const run = sorted.every((n, i) => i === 0 || n === sorted[i - 1]! + 1);
   return run && sorted.length > 1 ? `${sorted[0]}–${sorted.at(-1)}` : sorted.join(', ');
-}
-
-function unitList(data: GameData, units: UnitCounts): string {
-  return UNIT_TYPES.filter((t) => (units[t] ?? 0) > 0).map((t) => `${units[t]} ${data.units[t].name.toLowerCase()}`).join(', ');
 }
 
 /** One line of combat stats for a unit type. */
@@ -91,8 +87,8 @@ export function ProvinceDetail({ game, data, id }: { game: GameState; data: Game
         {Object.entries(forces).length === 0 && <span className="muted">No units here.</span>}
         {(Object.entries(forces) as [Owner, Force][]).map(([o, f]) => (
           <div key={o}>
-            <Swatch data={data} owner={o} /><strong>{ownerName(data, o)}</strong>: {unitList(data, f.ready) || '—'}
-            {UNIT_TYPES.some((t) => (f.routed[t] ?? 0) > 0) && <span className="muted"> · routed: {unitList(data, f.routed)}</span>}
+            <Swatch data={data} owner={o} /><strong>{ownerName(data, o)}</strong>: <UnitList data={data} units={f.ready} none="—" />
+            {UNIT_TYPES.some((t) => (f.routed[t] ?? 0) > 0) && <span className="muted"> · routed: <UnitList data={data} units={f.routed} /></span>}
           </div>
         ))}
       </div>
@@ -113,7 +109,7 @@ export function StackDetail({ game, data, location, owner }: { game: GameState; 
         <tbody>
           {types.map((t) => (
             <tr key={t}>
-              <th>{f.ready[t] ?? 0}{f.routed[t] ? <span className="muted"> +{f.routed[t]} routed</span> : ''} {data.units[t].name}</th>
+              <th><UnitIcon type={t} size={18} /> {f.ready[t] ?? 0}{f.routed[t] ? <span className="muted"> +{f.routed[t]} routed</span> : ''} {data.units[t].name}</th>
               <td>{statLine(data, t)}</td>
             </tr>
           ))}
@@ -129,7 +125,7 @@ export function UnitDetail({ game, data, unit, clan }: { game: GameState; data: 
   const cost = clan ? unitCost(game, clan, unit, data) : u.cost;
   return (
     <div className="detail">
-      <h4>{u.name}</h4>
+      <h4><UnitIcon type={unit} size={22} /> {u.name}</h4>
       <div className="detail-sub">{u.domain === 'sea' ? 'Ship' : 'Land unit'}{u.locked ? ' · must be unlocked by a card' : ''}</div>
       <table className="detail-table">
         <tbody>
@@ -187,7 +183,7 @@ export function ClanDetail({ game, data, clan }: { game: GameState; data: GameDa
           <tbody>
             <tr><th>Holds</th><td>{controlledProvinces(game, clan).length} provinces, {controlledCastles(game, clan, data).length} castles</td></tr>
             <tr><th>Treasury</th><td>{c.rice} rice, {c.money} money</td></tr>
-            <tr><th>Army</th><td>{unitList(data, t) || 'none'}</td></tr>
+            <tr><th>Army</th><td><UnitList data={data} units={t} /></td></tr>
             <tr><th>Cards</th><td>{c.hand.length} in hand{c.upgrades.length ? `; in play: ${c.upgrades.map((u) => data.cards[u]?.name).join(', ')}` : ''}</td></tr>
             <tr><th>Ally</th><td>{c.ally ? data.clans[c.ally].name : 'none'}</td></tr>
             <tr><th>Battles won</th><td>{c.battlesWon} this era</td></tr>
@@ -225,10 +221,6 @@ function MapIcon({ data, at }: { data: GameData; at: [number, number] }) {
   );
 }
 
-function Chip({ color, text, routed }: { color: string; text: string; routed?: boolean }) {
-  return <span className={`legend-chip ${routed ? 'routed' : ''}`} style={{ background: color }}>{routed ? `↯ ${text}` : text}</span>;
-}
-
 /** Everything the board shows: the map's own symbols plus what the game draws on top. */
 export function LegendDetail({ data }: { data: GameData }) {
   const castles = data.map.provinces.filter((p) => p.castle).length;
@@ -255,13 +247,13 @@ export function LegendDetail({ data }: { data: GameData }) {
         </div>
         <div className="legend-col">
           <div className="legend-head">Units</div>
-          <div><Chip color={sample} text="A3 S2 D" /> an army: letter + count</div>
+          <div><span className="legend-chip" style={{ background: sample }}><UnitList data={data} units={{ ashigaru: 3, samurai: 2, daimyo: 1 }} size={14} /></span> an army: icon + count</div>
           <div className="legend-letters small">
             {(['daimyo', 'samurai', 'ashigaru', 'cavalry', 'arquebusier', 'ship'] as UnitType[]).map((t) => (
-              <span key={t}><b>{UNIT_LETTER[t]}</b> {data.units[t].name}</span>
+              <span key={t}><UnitIcon type={t} size={18} /> {data.units[t].name}</span>
             ))}
           </div>
-          <div><Chip color={sample} text="S1" routed /> routed: can't move or fight until it rallies</div>
+          <div><span className="legend-chip routed" style={{ background: sample }}>↯ <UnitList data={data} units={{ samurai: 1 }} size={14} /></span> routed: can't move or fight until it rallies</div>
           <div><span className="legend-fortify">2</span> castle fortify level</div>
           <div><span className="legend-battle">⚔</span> battle being fought</div>
           <div className="legend-head">Highlights</div>

@@ -2,7 +2,7 @@
 // walks you through its steps (start, units, destination…), with the map
 // highlighting what you can click at each step.
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   agendaProgress,
   clanState,
@@ -15,8 +15,9 @@ import {
   type UnitCounts,
 } from '../engine';
 import { AgendaModal, CardView } from './Cards';
-import { countUnits, placeName, unitsLabel, type Target } from './logic';
+import { countUnits, placeName, type Target } from './logic';
 import { ClanName, MusterPanel, SellRice, UnitPicker } from './Panels';
+import { UnitList } from './UnitIcon';
 import { landHere, shipsIn, type ActionInfo, type ActionKind } from './turn';
 
 /** An action in progress. step 0 = choose where to start. */
@@ -100,9 +101,9 @@ function Steps(p: Props & { wizard: Wizard; info: ActionInfo }) {
     if (step === 0) setWizard(null);
     else setWizard({ ...wizard, step: step - 1, from: step - 1 === 0 ? null : wizard.from });
   };
-  const choice = (i: number): string | null => {
+  const choice = (i: number): ReactNode => {
     if (i === 0 && wizard.from) return placeName(data, wizard.from);
-    if (i === 1 && step > 1) return wizard.kind === 'sail' ? `${p.ships} ship${p.ships === 1 ? '' : 's'}` : unitsLabel(p.picked, data);
+    if (i === 1 && step > 1) return <UnitList data={data} units={wizard.kind === 'sail' ? { ship: p.ships } : p.picked} />;
     return null;
   };
   return (
@@ -143,7 +144,7 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
           {info.options.map((id) => (
             <button key={id} onClick={() => pick(id)}>
               {placeName(data, id)}
-              <span className="muted small">{wizard.kind === 'sail' ? ` ${shipsIn(game, me, id)} ships` : wizard.kind === 'fortify' ? ` level ${game.provinces[id]?.fortify ?? 0}` : wizard.kind === 'muster' ? '' : ` ${unitsLabel(landHere(game, me, id), data)}`}</span>
+              <span className="muted small"> {wizard.kind === 'sail' ? <UnitList data={data} units={{ ship: shipsIn(game, me, id) }} size={13} /> : wizard.kind === 'fortify' ? `level ${game.provinces[id]?.fortify ?? 0}` : wizard.kind === 'muster' ? '' : <UnitList data={data} units={landHere(game, me, id)} size={13} />}</span>
             </button>
           ))}
         </div>

@@ -22,7 +22,8 @@ import {
   type Side,
 } from '../engine';
 import { AllianceExitModal, AllianceOfferModal, DraftModal, KeepCardModal, TacticModal } from './Cards';
-import { countUnits, placeName, rgb, unitsLabel, type Target } from './logic';
+import { countUnits, placeName, rgb, type Target } from './logic';
+import { UnitIcon, UnitList } from './UnitIcon';
 import { ClanName } from './Panels';
 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose?: () => void }) {
@@ -47,7 +48,7 @@ export function DiceRow({ data, dice, selected, onToggle }: { data: GameData; di
       {dice.map((d, i) => (
         <button key={i} type="button" className={`die ${dieResult(data, d.unit, d.face)} ${selected?.has(i) ? 'sel' : ''}`} disabled={!onToggle}
           onClick={() => onToggle?.(i)} title={`${data.units[d.unit].name}: ${dieResult(data, d.unit, d.face)}`}>
-          {d.face}
+          <UnitIcon type={d.unit} size={10} className="die-unit" />{d.face}
         </button>
       ))}
     </span>
@@ -68,7 +69,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
     return (
       <div className="battle-side">
         <div className="side-title">{s === 'attacker' ? 'Attacker' : 'Defender'}: {ownerLabel(data, who)}</div>
-        {!b.outcome && <div className="small">{unitsLabel(units, data)}</div>}
+        {!b.outcome && <div className="small"><UnitList data={data} units={units} /></div>}
         {sup.length > 0 && <div className="small">Support: {sup.map((x) => `${data.clans[x.clan].name}${b.silenced.includes(x.clan) ? ' (dice cancelled)' : ''}`).join(', ')}</div>}
         {tactic && (
           <div className="small">Tactic: <span className={b.cancelled.includes(s) ? 'struck' : ''} title={data.cards[tactic]?.text}>{data.cards[tactic]?.name}</span>{b.cancelled.includes(s) ? ' (cancelled)' : ''}</div>
@@ -76,7 +77,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
         {b.dice[s].length > 0 && <div><DiceRow data={data} dice={b.dice[s]} /></div>}
         {b.outcome && (
           <div className="small">
-            Score {b.outcome.score[s]} · lost {countUnits(lost) ? unitsLabel(lost, data) : 'nothing'}
+            Score {b.outcome.score[s]} · lost <UnitList data={data} units={lost} none="nothing" />
           </div>
         )}
       </div>
@@ -107,9 +108,9 @@ export function AttackConfirm({ game, data, target, onConfirm, onCancel }: { gam
   const betrayal = (Object.keys(forces) as Owner[]).some((o) => o !== NEUTRAL && clanState(game, clan).ally === o) || clanState(game, clan).ally === game.provinces[target.to]?.controller;
   return (
     <Modal title={`Attack ${placeName(data, target.to)}?`} onClose={onCancel}>
-      <p>You attack with {unitsLabel(army, data)}{a.type === 'seaMarch' ? ` by sea via ${a.path.join(', ')}` : ''}.</p>
+      <p>You attack with <UnitList data={data} units={army} />{a.type === 'seaMarch' ? ` by sea via ${a.path.join(', ')}` : ''}.</p>
       {(Object.entries(forces) as [Owner, NonNullable<(typeof forces)[Owner]>][]).map(([o, f]) => (
-        <p key={o}>Defending: {ownerLabel(data, o)} with {unitsLabel(f.ready, data)}{countUnits(f.routed) ? `, routed ${unitsLabel(f.routed, data)}` : ''}</p>
+        <p key={o}>Defending: {ownerLabel(data, o)} with <UnitList data={data} units={f.ready} />{countUnits(f.routed) ? <>, routed <UnitList data={data} units={f.routed} /></> : ''}</p>
       ))}
       {data.provinceById[target.to]?.castle && <p className="small">The castle cancels {game.provinces[target.to]?.fortify} of your hits.</p>}
       <div className="odds">
@@ -232,7 +233,7 @@ function CasualtyModal({ game, data, decision, apply, auto }: { game: GameState;
           const n = get(r);
           return (
             <div key={i} className="picker-row">
-              <span>{data.units[r.unit].name}{r.routed ? ' (routed)' : ''} · {r.location === 'army' ? 'attacking army' : placeName(data, r.location)}{r.owner !== decision.clan && r.owner !== NEUTRAL ? ` · ${data.clans[r.owner].name}` : ''}</span>
+              <span><UnitIcon type={r.unit} size={16} /> {data.units[r.unit].name}{r.routed ? ' (routed)' : ''} · {r.location === 'army' ? 'attacking army' : placeName(data, r.location)}{r.owner !== decision.clan && r.owner !== NEUTRAL ? ` · ${data.clans[r.owner].name}` : ''}</span>
               <button onClick={() => set(r, n - 1)} disabled={n === 0}>−</button>
               <span className="picker-n">{n}</span>
               <button onClick={() => set(r, n + 1)} disabled={n >= r.count || picked >= need}>+</button>
@@ -274,7 +275,7 @@ function DisbandModal({ game, data, decision, apply, auto }: { game: GameState; 
           const n = get(r);
           return (
             <div key={i} className="picker-row">
-              <span>{data.units[r.unit].name}{r.routed ? ' (routed)' : ''} · {placeName(data, r.location)}</span>
+              <span><UnitIcon type={r.unit} size={16} /> {data.units[r.unit].name}{r.routed ? ' (routed)' : ''} · {placeName(data, r.location)}</span>
               <button onClick={() => set(r, n - 1)} disabled={n === 0}>−</button>
               <span className="picker-n">{n}</span>
               <button onClick={() => set(r, n + 1)} disabled={n >= r.count}>+</button>

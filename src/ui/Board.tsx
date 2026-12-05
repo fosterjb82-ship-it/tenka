@@ -2,8 +2,9 @@
 // highlighting targets, and an SVG layer with unit stacks and castle levels.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NEUTRAL, UNIT_TYPES, type Force, type GameData, type GameState, type Owner } from '../engine';
-import { UNIT_LETTER, placeName, rgb } from './logic';
+import { NEUTRAL, UNIT_TYPES, type Force, type GameData, type GameState, type Owner, type UnitType } from '../engine';
+import { placeName, rgb } from './logic';
+import { UnitGlyph } from './UnitIcon';
 import { loadMask, paintOverlay, regionAt, regionCode, type Region, type RegionMask } from './mask';
 import { LegendDetail, ProvinceDetail, StackDetail } from './Details';
 import { hoverDetail } from './Hover';
@@ -289,38 +290,56 @@ function ownerColor(data: GameData, owner: Owner): string {
   return rgb(owner === NEUTRAL ? NEUTRAL_COLOR : data.clans[owner].color);
 }
 
-function forceText(units: Force['ready']): string {
-  return UNIT_TYPES.filter((t) => (units[t] ?? 0) > 0)
-    .map((t) => (t === 'daimyo' ? UNIT_LETTER[t] : `${UNIT_LETTER[t]}${units[t]}`))
-    .join(' ');
+const ICON = 18;
+const DIGIT = 10;
+
+/** The icon+count items of a chip, and its width. */
+function chipItems(units: Force['ready']): { items: { type: UnitType; n: number }[]; width: number } {
+  const items = UNIT_TYPES.filter((t) => (units[t] ?? 0) > 0).map((t) => ({ type: t, n: units[t] ?? 0 }));
+  const width = items.reduce((w, it) => w + ICON + (it.type === 'daimyo' ? 0 : String(it.n).length * DIGIT + 1) + 4, 0) - 4;
+  return { items, width };
 }
 
 function Stacks({ game, data, location, x, y, fortify }: { game: GameState; data: GameData; location: string; x: number; y: number; fortify: number }) {
   const forces = (game.provinces[location] ?? game.seaZones[location])?.forces ?? {};
-  const rows: { owner: Owner; text: string; routed: boolean }[] = [];
+  const rows: { owner: Owner; units: Force['ready']; routed: boolean }[] = [];
   for (const [owner, f] of Object.entries(forces) as [Owner, Force][]) {
-    const ready = forceText(f.ready);
-    const routed = forceText(f.routed);
-    if (ready) rows.push({ owner, text: ready, routed: false });
-    if (routed) rows.push({ owner, text: routed, routed: true });
+    if (UNIT_TYPES.some((t) => (f.ready[t] ?? 0) > 0)) rows.push({ owner, units: f.ready, routed: false });
+    if (UNIT_TYPES.some((t) => (f.routed[t] ?? 0) > 0)) rows.push({ owner, units: f.routed, routed: true });
   }
-  const ROW = 24;
+  const ROW = 27;
   const top = y - ((rows.length - 1) * ROW) / 2;
+  const chips = rows.map((r) => ({ ...r, ...chipItems(r.units) }));
+  const pad = 9;
+  const widest = chips[0] ? Math.max(30, chips[0].width + 2 * pad + (chips[0].routed ? 14 : 0)) : 30;
   return (
     <g className="stacks" pointerEvents="none">
       {fortify > 0 && (
-        <g transform={`translate(${x - 14 - Math.max(30, (rows[0]?.text.length ?? 0) * 6.5)}, ${top})`}>
+        <g transform={`translate(${x - widest / 2 - 15}, ${top})`}>
           <rect x={-11} y={-11} width={22} height={22} rx={3} className="fortify" />
           <text x={0} y={5} textAnchor="middle" className="fortify-text">{fortify}</text>
         </g>
       )}
-      {rows.map((r, i) => {
-        const w = Math.max(30, r.text.length * 13 + 14);
+      {chips.map((r, i) => {
+        const w = Math.max(30, r.width + 2 * pad + (r.routed ? 14 : 0));
+        let cx = -w / 2 + pad + (r.routed ? 14 : 0);
         return (
-          <g key={i} transform={`translate(${x}, ${top + i * ROW})`} opacity={r.routed ? 0.55 : 1} data-stack={`${location}|${r.owner}`} className="stack-chip">
-            <rect x={-w / 2} y={-11} width={w} height={22} rx={11} fill={ownerColor(data, r.owner)} stroke="#fff" strokeWidth={2}
+          <g key={i} transform={`translate(${x}, ${top + i * ROW})`} opacity={r.routed ? 0.6 : 1} data-stack={`${location}|${r.owner}`} className="stack-chip">
+            <rect x={-w / 2} y={-12.5} width={w} height={25} rx={12.5} fill={ownerColor(data, r.owner)} stroke="#fff" strokeWidth={2}
               strokeDasharray={r.routed ? '4 3' : undefined} />
-            <text x={0} y={6} textAnchor="middle" className="stack-text">{r.routed ? `↯ ${r.text}` : r.text}</text>
+            {r.routed && <text x={-w / 2 + pad + 5} y={6} textAnchor="middle" className="stack-text">↯</text>}
+            <g className="stack-icons">
+              {r.items.map((it) => {
+                const at = cx;
+                cx += ICON + (it.type === 'daimyo' ? 0 : String(it.n).length * DIGIT + 1) + 4;
+                return (
+                  <g key={it.type}>
+                    <UnitGlyph type={it.type} x={at} y={-ICON / 2} size={ICON} />
+                    {it.type !== 'daimyo' && <text x={at + ICON + 1} y={6} className="stack-text">{it.n}</text>}
+                  </g>
+                );
+              })}
+            </g>
           </g>
         );
       })}
