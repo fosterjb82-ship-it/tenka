@@ -198,26 +198,25 @@ export function MusterPanel({ game, data, clan, province, apply }: { game: GameS
   );
 }
 
-export function EconomyButtons({ game, data, clan, apply }: { game: GameState; data: GameData; clan: ClanId; apply: (a: Action) => boolean }) {
+/** Sell rice for money: a free action, once per season. */
+export function SellRice({ game, data, clan, apply }: { game: GameState; data: GameData; clan: ClanId; apply: (a: Action) => boolean }) {
   const c = clanState(game, clan);
   const rate = data.rules.economy.sellRice;
   const maxSell = Math.floor(c.rice / rate.rice) * rate.money;
   const [sell, setSell] = useState(1);
+  const off = c.soldRiceThisSeason || maxSell === 0;
   return (
-    <div className="subpanel economy">
-      <button onClick={() => apply({ type: 'rest', clan })} title="Ends your action">Rest (+{data.rules.economy.restRice} rice)</button>
-      <span className="sell">
-        <select value={Math.min(sell, Math.max(1, maxSell))} onChange={(e) => setSell(Number(e.target.value))} disabled={c.soldRiceThisSeason || maxSell === 0}>
-          {Array.from({ length: Math.max(1, maxSell) }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>{n * rate.rice} rice → {n} money</option>
-          ))}
-        </select>
-        <button disabled={c.soldRiceThisSeason || maxSell === 0} onClick={() => apply({ type: 'sellRice', clan, money: Math.min(sell, maxSell) })}
-          title="Free action, once per season">
-          Sell
-        </button>
-      </span>
-    </div>
+    <span className="sell">
+      <select value={Math.min(sell, Math.max(1, maxSell))} onChange={(e) => setSell(Number(e.target.value))} disabled={off}>
+        {Array.from({ length: Math.max(1, maxSell) }, (_, i) => i + 1).map((n) => (
+          <option key={n} value={n}>{n * rate.rice} rice → {n} money</option>
+        ))}
+      </select>
+      <button disabled={off} onClick={() => apply({ type: 'sellRice', clan, money: Math.min(sell, maxSell) })}
+        title={c.soldRiceThisSeason ? 'Already sold this season' : maxSell === 0 ? `Needs ${rate.rice} rice` : 'Free action, once per season'}>
+        Sell rice
+      </button>
+    </span>
   );
 }
 

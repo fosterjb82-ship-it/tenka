@@ -46,7 +46,7 @@ tests/         Vitest suites
 
 Pick a clan, the number of AI opponents and a difficulty, then Begin.
 
-- **Your turn:** click a province with your units, choose how many to send, then click a highlighted province (white: move, red: battle; you see the odds first). *Sea March* lands units via chains of your ships. Click a sea zone with your ships to sail them. Click one of your castles to muster or fortify. *Rest* and *Sell* are below.
+- **Your turn:** the *Your turn* panel lists every action as a button: Move, Sea March, Sail, Muster, Fortify, Trade, Develop, Diplomacy and Rest. Ones you can't take now are greyed out with the reason. Pick one and it walks you through its steps (for Move: choose the starting province, how many units, then the destination), highlighting on the map what you can click at each step; you can also choose from the list in the panel. *Back* steps back, *Cancel* (or Esc) starts over. Free actions (selling rice, revealing a finished agenda) sit below and don't use your turn. Shortcut: clicking your own army on the map starts a Move, your ships a Sail, your castle a Muster.
 - **Cards:** each era opens with a draft (keep 6 of 8, passing the rest), then you get your clan card. Your hand is in the sidebar: reveal agendas when they're ready (free), Develop upgrades (your action). Tactics are offered when you fight. The market sells leftover cards (Trade, your action); prices drop each season. At an era's end you keep one card.
 - **Events:** each season's event shows under the season name.
 - **Alliances:** click *ally?* next to a clan in the table to propose (your action). You'll be asked in Winter whether to stay allied.

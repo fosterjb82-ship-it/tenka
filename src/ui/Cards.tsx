@@ -87,7 +87,7 @@ export function HandPanel({ game, data, clan, myTurn, apply }: { game: GameState
   );
 }
 
-function AgendaModal({ game, data, clan, card, apply, onClose }: { game: GameState; data: GameData; clan: ClanId; card: string; apply: (a: Action) => boolean; onClose: () => void }) {
+export function AgendaModal({ game, data, clan, card, apply, onClose }: { game: GameState; data: GameData; clan: ClanId; card: string; apply: (a: Action) => boolean; onClose: () => void }) {
   const def = data.cards[card]!;
   const castles = controlledCastles(game, clan, data);
   const needsCastle = def.reward?.some((r) => r.type === 'musterFree' && r.where === 'oneCastle');

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { activeClan, defaultData as data, type Battle, type GameState, type UnitCounts } from '../engine';
+import { activeClan, defaultData as data, type Action, type Battle, type GameState, type UnitCounts } from '../engine';
 import { Board, type Highlight } from './Board';
-import { countUnits, marchTargets, navalTargets, placeName, seaMarchTargets, type Target } from './logic';
+import { marchTargets, navalTargets, seaMarchTargets, type Target } from './logic';
 import type { Region } from './mask';
 import { HandPanel, MarketPanel } from './Cards';
 import { AttackConfirm, BattleReport, DecisionModal, EndScreen } from './Modals';
-import { ClanName, ClanPanel, ClansTable, EconomyButtons, fortifyButton, Log, MusterPanel, TopBar, UnitPicker } from './Panels';
+import { ClanName, ClanPanel, ClansTable, Log, TopBar } from './Panels';
+import { ActionPanel, MAP_ACTIONS, type Wizard } from './ActionPanel';
+import { landHere, shipsIn, turnActions } from './turn';
 import { AudioControls, useGameAudio } from './audio/AudioControls';
 import { download, humanClan, parseSave, serializeSave, useGame } from './useGame';
-
-type Mode = 'march' | 'sea';
 
 export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: () => void }) {
   const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load } = useGame(initial);
@@ -18,10 +18,9 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
   const myDecision = game.pending[0] && game.pending[0].clan === me ? game.pending[0] : null;
   const myTurn = !!me && game.step === 'actions' && !game.pending.length && active === me;
 
-  const [selected, setSelected] = useState<Region | null>(null);
+  const [wizard, setWizard] = useState<Wizard | null>(null);
   const [picked, setPicked] = useState<UnitCounts>({});
   const [ships, setShips] = useState(0);
-  const [mode, setMode] = useState<Mode>('march');
   const [confirm, setConfirm] = useState<Target | null>(null);
   const [report, setReport] = useState<Battle | null>(null);
   const [seenBattle, setSeenBattle] = useState(game.lastBattle?.id ?? 0);
@@ -35,63 +34,89 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (me && (b.attacker === me || b.defender === me || b.supporters.some((s) => s.clan === me))) setReport(b);
   }, [game.lastBattle, seenBattle, me]);
 
-  const readyHere = selected?.kind === 'province' && me ? game.provinces[selected.id]?.forces[me]?.ready ?? {} : {};
-  const shipsHere = selected?.kind === 'sea' && me ? game.seaZones[selected.id]?.forces[me]?.ready.ship ?? 0 : 0;
-
-  function select(r: Region | null) {
-    setSelected(r);
-    setMode('march');
-    if (r?.kind === 'province' && me) setPicked({ ...(game.provinces[r.id]?.forces[me]?.ready ?? {}) });
-    else setPicked({});
-    setShips(r?.kind === 'sea' && me ? game.seaZones[r.id]?.forces[me]?.ready.ship ?? 0 : 0);
-  }
-
-  // Keep the selection valid as the board changes.
+  // What you can do this turn (recomputed when the game changes).
+  const actions = useMemo(() => (myTurn && me ? turnActions(game, data, me) : []), [game, myTurn, me]);
+  // Leave the wizard when it's no longer your turn or its start became invalid.
   useEffect(() => {
-    if (!selected || !me) return;
-    if (selected.kind === 'province') {
-      const ready = game.provinces[selected.id]?.forces[me]?.ready ?? {};
-      setPicked((p) => Object.fromEntries(Object.entries(p).map(([t, n]) => [t, Math.min(n ?? 0, ready[t as keyof UnitCounts] ?? 0)])));
-    } else {
-      setShips((n) => Math.min(n, game.seaZones[selected.id]?.forces[me]?.ready.ship ?? 0));
-    }
-  }, [game, selected, me]);
+    if (!myTurn) setWizard(null);
+  }, [myTurn]);
+  useEffect(() => {
+    if (!wizard || !me) return;
+    const info = actions.find((a) => a.kind === wizard.kind);
+    if (!info || info.blocked) return setWizard(null);
+    if (wizard.from && MAP_ACTIONS.includes(wizard.kind) && !info.options.includes(wizard.from)) setWizard(null);
+  }, [actions, wizard, me]);
+  // Escape cancels the action being set up.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setWizard(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const targets: Target[] = useMemo(() => {
-    if (!myTurn || !selected || !me) return [];
-    if (selected.kind === 'sea') return navalTargets(game, data, me, selected.id, ships);
-    return mode === 'sea' ? seaMarchTargets(game, data, me, selected.id, picked) : marchTargets(game, data, me, selected.id, picked);
-  }, [game, myTurn, selected, me, mode, picked, ships]);
+    if (!myTurn || !me || !wizard?.from || wizard.step < 1) return [];
+    if (wizard.kind === 'sail') return navalTargets(game, data, me, wizard.from, ships);
+    if (wizard.kind === 'seaMarch') return seaMarchTargets(game, data, me, wizard.from, picked);
+    if (wizard.kind === 'march') return marchTargets(game, data, me, wizard.from, picked);
+    return [];
+  }, [game, myTurn, me, wizard, picked, ships]);
+
+  /** Plays your turn's action; on success the wizard closes. */
+  const act = (a: Action) => {
+    const ok = apply(a);
+    if (ok) setWizard(null);
+    return ok;
+  };
+  const onTarget = (t: Target) => {
+    if (t.battle) setConfirm(t);
+    else act(t.action);
+  };
+  const start = (kind: Wizard['kind'], from: string) => {
+    if (!me) return;
+    if (kind === 'sail') setShips(shipsIn(game, me, from));
+    else setPicked(landHere(game, me, from));
+    setWizard({ kind, from, step: 1 });
+  };
 
   const highlights = useMemo(() => {
     const h = new Map<string, Highlight>();
     if (myDecision?.type === 'retreat') for (const o of myDecision.options) h.set(o, 'option');
-    if (selected) h.set(selected.id, 'selected');
-    for (const t of targets) h.set(t.to, t.battle ? 'attack' : 'move');
+    const info = wizard && actions.find((a) => a.kind === wizard.kind);
+    if (wizard && info && wizard.step === 0) for (const o of info.options) if (data.provinceById[o] || data.seaZoneById[o]) h.set(o, 'option');
+    if (wizard?.from) h.set(wizard.from, 'selected');
+    if (wizard?.step === 2) for (const t of targets) h.set(t.to, t.battle ? 'attack' : 'move');
     if (game.battle) h.set(game.battle.location, 'attack');
     return h;
-  }, [selected, targets, myDecision, game.battle]);
+  }, [wizard, actions, targets, myDecision, game.battle]);
 
   function onRegionClick(r: Region) {
     if (myDecision?.type === 'retreat' && myDecision.options.includes(r.id)) {
       apply({ type: 'retreat', clan: myDecision.clan, to: r.id });
       return;
     }
-    const t = targets.find((x) => x.to === r.id);
-    if (t) {
-      if (t.battle) setConfirm(t);
-      else if (apply(t.action)) select(null);
-      return;
+    if (!myTurn || !me) return;
+    // Destination step: a highlighted target plays the move.
+    if (wizard?.step === 2) {
+      const tg = targets.find((x) => x.to === r.id);
+      if (tg) return onTarget(tg);
     }
-    if (selected?.id === r.id) select(null);
-    else select(r);
+    // Choosing where an action starts (or switching to another start of the same action).
+    const info = wizard && actions.find((a) => a.kind === wizard.kind);
+    if (wizard && info && info.options.includes(r.id) && (wizard.step === 0 || MAP_ACTIONS.includes(wizard.kind) || wizard.kind === 'muster' || wizard.kind === 'fortify')) {
+      if (wizard.kind === 'muster' || wizard.kind === 'fortify') return setWizard({ ...wizard, from: r.id, step: 1 });
+      return start(wizard.kind, r.id);
+    }
+    if (wizard) return;
+    // Shortcuts with no action chosen: your army → Move (or Sea March), your ships → Sail, your castle → Muster.
+    const can = (k: Wizard['kind']) => actions.find((a) => a.kind === k)?.options.includes(r.id);
+    if (can('march')) start('march', r.id);
+    else if (can('seaMarch')) start('seaMarch', r.id);
+    else if (can('sail')) start('sail', r.id);
+    else if (can('muster')) setWizard({ kind: 'muster', from: r.id, step: 1 });
   }
 
   const exportLog = () =>
     download(`tenka-log-seed${game.seed}.txt`, game.log.map((l) => `Y${l.year} ${l.season} (Era ${l.era}): ${l.text}`).join('\n'), 'text/plain');
-
-  const coastal = selected?.kind === 'province' && (data.provinceById[selected.id]?.seaZones.length ?? 0) > 0;
-  const myCastle = selected?.kind === 'province' && game.provinces[selected.id]?.controller === me && data.provinceById[selected.id]?.castle;
 
   return (
     <div className="game">
@@ -105,44 +130,9 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
         <section className="panel actions">
           {game.step === 'gameOver' ? (
             <div>The game is over.</div>
-          ) : myTurn ? (
-            <>
-              <h3>Your action</h3>
-              {!selected && <p className="small">Click a province with your units to march, a sea zone with your ships to sail, or one of your castles to muster. Or rest or sell rice below.</p>}
-              {selected && (
-                <div className="subpanel">
-                  <div className="selection-title">
-                    <strong>{placeName(data, selected.id)}</strong>
-                    <button className="link" onClick={() => select(null)}>clear</button>
-                  </div>
-                  {selected.kind === 'province' && countUnits(readyHere) > 0 && (
-                    <>
-                      <UnitPicker data={data} max={readyHere} value={picked} onChange={setPicked} game={game} clan={me ?? undefined} />
-                      <div className="mode">
-                        <button className={mode === 'march' ? 'on' : ''} onClick={() => setMode('march')}>March</button>
-                        {coastal && <button className={mode === 'sea' ? 'on' : ''} disabled={game.mods.season.noSea} title={game.mods.season.noSea ? 'No Sea March this season (Typhoon)' : ''} onClick={() => setMode('sea')}>Sea March</button>}
-                      </div>
-                      <p className="small muted">{targets.length ? `Click a highlighted ${mode === 'sea' ? 'landing ' : ''}province (red = battle).` : countUnits(picked) ? `No ${mode === 'sea' ? 'Sea March' : 'March'} targets for this selection.` : 'Choose units to move.'}</p>
-                    </>
-                  )}
-                  {selected.kind === 'sea' && shipsHere > 0 && (
-                    <>
-                      <UnitPicker data={data} max={{ ship: shipsHere }} value={{ ship: ships }} onChange={(v) => setShips(v.ship ?? 0)} game={game} clan={me ?? undefined} />
-                      <p className="small muted">{targets.length ? 'Click a highlighted sea zone (red = naval battle).' : 'Choose ships to move.'}</p>
-                    </>
-                  )}
-                  {selected.kind === 'province' && countUnits(readyHere) === 0 && !myCastle && <p className="small muted">You have no ready units here.</p>}
-                  {selected.kind === 'sea' && shipsHere === 0 && <p className="small muted">You have no ready ships here.</p>}
-                </div>
-              )}
-              {myCastle && selected && (
-                <>
-                  <MusterPanel game={game} data={data} clan={me!} province={selected.id} apply={apply} />
-                  <div className="subpanel">{fortifyButton(game, data, me!, selected.id, apply)}</div>
-                </>
-              )}
-              <EconomyButtons game={game} data={data} clan={me!} apply={apply} />
-            </>
+          ) : myTurn && me ? (
+            <ActionPanel game={game} data={data} me={me} actions={actions} wizard={wizard} setWizard={setWizard}
+              picked={picked} setPicked={setPicked} ships={ships} setShips={setShips} targets={targets} act={act} apply={apply} onTarget={onTarget} />
           ) : (
             <div className="waiting">
               {myDecision ? 'A decision is waiting for you.' : active ? <>Waiting for <ClanName data={data} clan={active} />…</> : '…'}
@@ -175,7 +165,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
               if (!f) return;
               try {
                 load(parseSave(await f.text()));
-                select(null);
+                setWizard(null);
               } catch (err) {
                 setError(String((err as Error).message));
               }
@@ -191,7 +181,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
       {myDecision && !report && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
       {confirm && (
         <AttackConfirm game={game} data={data} target={confirm} onCancel={() => setConfirm(null)}
-          onConfirm={() => { const ok = apply(confirm.action); setConfirm(null); if (ok) select(null); }} />
+          onConfirm={() => { act(confirm.action); setConfirm(null); }} />
       )}
       {report && <BattleReport game={game} data={data} b={report} onClose={() => setReport(null)} />}
       {game.step === 'gameOver' && !report && <EndScreen game={game} data={data} onExportLog={exportLog} onMenu={onMenu} />}
