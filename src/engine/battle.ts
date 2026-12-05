@@ -798,6 +798,15 @@ export function estimateBattle(
     outcome: null,
     losses: { attacker: {}, defender: {} },
   };
+  return estimateFrom(state, data, b, samples);
+}
+
+/**
+ * Odds for a battle as described by `b` (a live battle, or a what-if with
+ * supporters and tactics filled in). Tactic effects that act before the roll
+ * (cancelling, flipping supporters, rally) are not simulated.
+ */
+export function estimateFrom(state: GameState, data: GameData, b: Battle, samples = data.rules.battle.oddsSamples): BattleEstimate {
   const groups = { attacker: sideGroups(state, data, b, 'attacker'), defender: sideGroups(state, data, b, 'defender') };
   const castle = castleCancel(state, data, b);
   const mods = { attacker: sideMods(state, data, b, 'attacker'), defender: sideMods(state, data, b, 'defender') };

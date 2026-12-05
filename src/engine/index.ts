@@ -13,6 +13,8 @@ export { checkDomination, finalVictory } from './victory';
 export { defaultResponse } from './defaults';
 export {
   estimateBattle,
+  estimateFrom,
+  currentBattle,
   eligibleSupporters,
   sideUnits,
   supportUnits,

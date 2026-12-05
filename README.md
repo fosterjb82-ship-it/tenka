@@ -15,7 +15,7 @@ npm run dev        # play in the browser (http://localhost:5173)
 npm run build      # static build in dist/ (runs from any folder or static host)
 npm test           # unit tests
 npm run typecheck
-npm run sim -- 20 6 1   # headless games: [games] [clans] [first seed] [--neutral-turmoil]
+npm run sim -- 20 6 1   # headless AI games: [games] [clans] [first seed] [--difficulty=easy,normal,hard] [--neutral-turmoil] [--quiet]
 ```
 
 ## Layout
@@ -26,7 +26,7 @@ data/          map.json, clans.json, units.json, rules.json (all tunables),
                cards.era1-3.json, cards.clan.json, events.json
 src/engine/    rules engine: pure TypeScript, no UI imports
 src/ui/        React UI (board, panels, modals, menu)
-src/ai/        AI players (placeholder bot for now)
+src/ai/        AI players (ai.ts: one pure function from state to action)
 scripts/       headless simulation
 tests/         Vitest suites
 ```
@@ -52,6 +52,22 @@ Pick a clan, the number of AI opponents and a difficulty, then Begin.
 - **Decisions:** support, tactics, daimyo rerolls, casualties, retreats, upkeep, draft picks and alliance offers appear as dialogs when they're yours.
 - **Board:** chips show units (D daimyo, S samurai, A ashigaru, C cavalry, Q arquebusiers, ⛵ ships); dashed chips with ↯ are routed. Dark squares are castle fortify levels. Hover for details.
 - The game autosaves in the browser (Continue on the menu); Save/Load file and Export log are at the bottom of the sidebar.
+
+## AI
+
+`aiAction(state, data)` in `src/ai/ai.ts` picks the active clan's move, or answers its pending decision. It never looks at face-down tactic cards, and AI games replay exactly; its "noise" is a hash of the state, not extra randomness. Each move is checked with `validateAction` and falls back to Rest, and its reason is written to the log ("Oda (AI): attacks Mino (72% to win)").
+
+- **Scoring:** every legal-looking march, Sea March, naval move, muster, fortify, card play, alliance and Rest gets a score; the best wins. Attacks are judged with the same battle simulator the odds display uses.
+- **Priorities:** keep castles garrisoned against nearby threats, expand into empty provinces (money first when poor), attack when the odds clear the profile's threshold, push toward Kyoto from Era II, gang up on the province leaders, and take any move that wins on the spot. Island clans build fleets to reach the mainland.
+- **Cards:** drafts by card value for its own clan and situation; picks tactics by re-running the battle odds with each one; develops and trades when it can afford to; reveals agendas as soon as they're met.
+
+| Difficulty | Income | Behaviour |
+|---|---|---|
+| Easy | ×0.75 | lots of noise in its choices, attacks only at 70%+ odds, rough odds (60 simulated battles) |
+| Normal | ×1 | a little noise, attacks at 65%+, 120 simulated battles |
+| Hard | ×1.25 | no noise, attacks at 60%+, 250 simulated battles; knows when the game is about to end (final era with turmoil near the cap, or the last year) and then holds or storms Kyoto at almost any odds |
+
+Simulation (`npm run sim`): 360 six-clan games with easy, normal and hard seats rotated: Hard wins 39%, Normal 32%, Easy 29%. With all-Normal tables no clan wins more than 25% (240 games: Oda 21%, Shimazu 21%, Tokugawa 16%, Mōri 15%, Uesugi 15%, Takeda 12%); games last about 3 years and 49 battles, and most are won by holding Kyoto at the end.
 
 ## Demo rule defaults (spec gaps)
 
@@ -110,6 +126,6 @@ Where the spec leaves a rule open, the engine uses these defaults. Most can be s
 | M1 | Engine core: state, setup, map, seasons/months, turn order, Harvest, Upkeep | Done |
 | M2 | Movement and battles | Done |
 | M3 | Cards and eras: draft, market, tactics, agendas, upgrades, clan cards, events, alliances, era change | Done |
-| M4 | Board UI | Done (AI clans use a placeholder bot until M5) |
-| M5 | AI and headless simulation | |
+| M4 | Board UI | Done |
+| M5 | AI and headless simulation | Done |
 | M6 | Polish for playtest | |

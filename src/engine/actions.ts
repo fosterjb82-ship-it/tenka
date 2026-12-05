@@ -77,6 +77,7 @@ function apply(s: GameState, action: Action, data: GameData): void {
   if (activeClan(s) !== action.clan) {
     throw new EngineError(`It's ${activeClan(s)}'s turn, not ${action.clan}'s`);
   }
+  if (action.why) log(s, data, `${name(data, action.clan)} (AI): ${action.why}`);
 
   switch (action.type) {
     case 'sellRice':

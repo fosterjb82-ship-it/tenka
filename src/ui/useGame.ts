@@ -2,7 +2,7 @@
 // clans with a delay, and autosaves to localStorage.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { botAction } from '../ai/bot';
+import { aiAction } from '../ai/ai';
 import { activeClan, applyAction, defaultData as data, EngineError, type Action, type ClanId, type GameState } from '../engine';
 
 const SAVE_KEY = 'tenka.save.v1';
@@ -95,7 +95,7 @@ export function useGame(initial: GameState) {
         const c = activeClan(s);
         if (s.step === 'gameOver' || !c || s.clans[c]?.controller !== 'ai') break;
         if (!isQuick(s)) moves++;
-        s = applyAction(s, botAction(s, data), data);
+        s = applyAction(s, aiAction(s, data), data);
         if (aiDelay > 0 && moves > 0 && !isQuick(s)) break;
       }
       gameRef.current = s;

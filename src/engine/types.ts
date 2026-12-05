@@ -282,7 +282,10 @@ export interface GameState {
 
 // ---- Actions ---------------------------------------------------------------
 
-export type Action =
+/** Any action. `why`: a short reason an AI gives, written to the log with the action. */
+export type Action = ActionBody & { why?: string };
+
+export type ActionBody =
   | { type: 'rest'; clan: ClanId }
   /** `ronin`: samurai paid in money instead of rice (Ronin for Hire). */
   | { type: 'muster'; clan: ClanId; province: string; units: UnitCounts; ronin?: number }
