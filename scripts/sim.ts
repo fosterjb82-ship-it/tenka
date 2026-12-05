@@ -2,7 +2,7 @@
 // cards, events and alliances on. Checks board and card invariants after
 // every action and prints per-game averages of card play.
 //
-//   npm run sim -- [games=20] [clans=6] [seed=1] [--no-neutral-turmoil]
+//   npm run sim -- [games=20] [clans=6] [seed=1] [--neutral-turmoil]
 import { botAction } from '../src/ai/bot';
 import {
   applyAction,
@@ -43,7 +43,7 @@ function checkInvariants(s: GameState): void {
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const [games = 20, clans = 6, seed0 = 1] = args.filter((a) => !a.startsWith('--')).map(Number);
-const gameData = flags.has('--no-neutral-turmoil') ? withRules(data, (r) => void (r.turmoil.neutralCastleCounts = false)) : data;
+const gameData = flags.has('--neutral-turmoil') ? withRules(data, (r) => void (r.turmoil.neutralCastleCounts = true)) : data;
 const wins: Record<string, number> = {};
 let totalActions = 0;
 let battles = 0;

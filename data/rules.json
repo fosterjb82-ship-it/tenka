@@ -76,7 +76,7 @@
     "winter": 1,
     "castleChange": 1,
     "kyotoChange": 2,
-    "neutralCastleCounts": true,
+    "neutralCastleCounts": false,
     "fallenPileSize": 6,
     "fallenPile": 1,
     "daimyoKilled": 2,

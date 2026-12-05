@@ -29,10 +29,14 @@ describe('March', () => {
       x.provinces.ise!.forces = { oda: { ready: { samurai: 1 }, routed: {} } };
       x.provinces.ise!.controller = 'oda';
       x.provinces.kyoto!.forces = {};
+      x.provinces.kyoto!.controller = 'tokugawa';
     });
     const k = applyAction(kyoto, { type: 'march', clan: 'oda', from: 'ise', to: 'kyoto', units: { samurai: 1 } });
     expect(k.provinces.kyoto?.controller).toBe('oda');
     expect(k.turmoil).toBe(2);
+    // An empty castle last held by a neutral garrison doesn't count.
+    const neutral = applyAction(edit(kyoto, (x) => void (x.provinces.kyoto!.controller = 'neutral')), { type: 'march', clan: 'oda', from: 'ise', to: 'kyoto', units: { samurai: 1 } });
+    expect(neutral.turmoil).toBe(0);
   });
 
   it('rejects bad marches', () => {

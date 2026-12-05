@@ -32,11 +32,11 @@ describe('battle against a neutral garrison', () => {
     expect(() => applyAction(t, { type: 'support', clan: expected[0]!, side: 'defender' })).toThrow(/can't support the defender/);
   });
 
-  it('on a win: the garrison is destroyed, Oda takes the castle, turmoil +1', () => {
+  it('on a win: the garrison is destroyed and Oda takes the castle (no turmoil for a neutral castle)', () => {
     const t = settle(rig(oda, attackMino, (x) => x.provinces.mino?.controller === 'oda'));
     expect(unitsAt(t, 'mino', 'neutral')).toBe(0);
     expect(unitsAt(t, 'mino', 'oda')).toBeGreaterThan(0);
-    expect(t.turmoil).toBeGreaterThanOrEqual(1);
+    expect(t.log.some((l) => /Mino changed hands/.test(l.text))).toBe(false);
     expect(t).toMatchObject({ step: 'actions', battle: null, turnIndex: 1 });
     expect(t.fallen.oda ? Object.keys(t.fallen) : []).not.toContain('neutral');
   });
@@ -195,11 +195,11 @@ describe('battle between clans', () => {
 });
 
 describe('rules toggles', () => {
-  it("can stop neutral castles counting toward turmoil", () => {
-    const quiet = withRules(data, (r) => void (r.turmoil.neutralCastleCounts = false));
-    const t = settle(rig(oda, attackMino, (x) => x.provinces.mino?.controller === 'oda' && x.turmoil === 0, quiet), undefined, quiet);
-    expect(t.provinces.mino?.controller).toBe('oda');
-    expect(t.log.some((l) => /Mino changed hands/.test(l.text))).toBe(false);
+  it('can make neutral castles count toward turmoil', () => {
+    const loud = withRules(data, (r) => void (r.turmoil.neutralCastleCounts = true));
+    const t = settle(rig(oda, attackMino, (x) => x.provinces.mino?.controller === 'oda', loud), undefined, loud);
+    expect(t.log.some((l) => /Mino changed hands/.test(l.text))).toBe(true);
+    expect(t.turmoil).toBeGreaterThanOrEqual(1);
   });
 });
 
