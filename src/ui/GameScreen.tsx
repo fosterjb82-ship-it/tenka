@@ -117,7 +117,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
                   </div>
                   {selected.kind === 'province' && countUnits(readyHere) > 0 && (
                     <>
-                      <UnitPicker data={data} max={readyHere} value={picked} onChange={setPicked} />
+                      <UnitPicker data={data} max={readyHere} value={picked} onChange={setPicked} game={game} clan={me ?? undefined} />
                       <div className="mode">
                         <button className={mode === 'march' ? 'on' : ''} onClick={() => setMode('march')}>March</button>
                         {coastal && <button className={mode === 'sea' ? 'on' : ''} disabled={game.mods.season.noSea} title={game.mods.season.noSea ? 'No Sea March this season (Typhoon)' : ''} onClick={() => setMode('sea')}>Sea March</button>}
@@ -127,7 +127,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
                   )}
                   {selected.kind === 'sea' && shipsHere > 0 && (
                     <>
-                      <UnitPicker data={data} max={{ ship: shipsHere }} value={{ ship: ships }} onChange={(v) => setShips(v.ship ?? 0)} />
+                      <UnitPicker data={data} max={{ ship: shipsHere }} value={{ ship: ships }} onChange={(v) => setShips(v.ship ?? 0)} game={game} clan={me ?? undefined} />
                       <p className="small muted">{targets.length ? 'Click a highlighted sea zone (red = naval battle).' : 'Choose ships to move.'}</p>
                     </>
                   )}

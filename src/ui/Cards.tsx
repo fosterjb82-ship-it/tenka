@@ -19,14 +19,16 @@ import {
 import { BattleSummary, Modal } from './Modals';
 import { ClanName } from './Panels';
 import { placeName, rgb } from './logic';
+import { CardDetail, EventDetail } from './Details';
+import { hoverProps } from './Hover';
 
 const ERA = ['I', 'II', 'III'];
 
-export function CardView({ data, id, extra, children, dim }: { data: GameData; id: string; extra?: ReactNode; children?: ReactNode; dim?: boolean }) {
+export function CardView({ data, id, extra, children, dim, price }: { data: GameData; id: string; extra?: ReactNode; children?: ReactNode; dim?: boolean; price?: number }) {
   const c = data.cards[id];
   if (!c) return null;
   return (
-    <div className={`card card-${c.type} ${dim ? 'dim' : ''}`} style={c.clan ? { borderColor: rgb(data.clans[c.clan].color) } : undefined}>
+    <div {...hoverProps(`card:${id}:${price ?? ''}`, () => <CardDetail data={data} id={id} price={price} />)} className={`card card-${c.type} has-detail ${dim ? 'dim' : ''}`} style={c.clan ? { borderColor: rgb(data.clans[c.clan].color) } : undefined}>
       <div className="card-head">
         <strong>{c.name}</strong>
         <span className="card-type">{c.type}{c.type === 'upgrade' ? ` · ${c.cost?.money ?? 0}m` : ''}{c.clan ? ` · ${data.clans[c.clan].name}` : ''} · {ERA[c.era - 1]}</span>
@@ -154,7 +156,7 @@ export function MarketPanel({ game, data, clan, myTurn, apply }: { game: GameSta
           const action: Action | null = clan ? { type: 'trade', clan, index: i } : null;
           const problem = action && myTurn ? validateAction(game, action, data) : 'Not your turn';
           return (
-            <CardView key={`${i}-${m.card}`} data={data} id={m.card} extra={<span>Price {price}{price !== m.price ? ` (list ${m.price})` : ''}</span>}>
+            <CardView key={`${i}-${m.card}`} data={data} id={m.card} price={clan ? price : undefined} extra={<span>Price {price}{price !== m.price ? ` (list ${m.price})` : ''}</span>}>
               {myTurn && action && <button disabled={problem !== null} title={problem ?? ''} onClick={() => apply(action)}>Buy ({price} money)</button>}
             </CardView>
           );
@@ -181,7 +183,7 @@ export function EventBanner({ game, data }: { game: GameState; data: GameData })
   const ev = id ? data.events[id] : null;
   if (!game.options.events || !ev) return null;
   return (
-    <div className={`event-banner ${ev.effects.length ? '' : 'calm'}`}>
+    <div {...hoverProps(`event:${ev.id}`, () => <EventDetail data={data} id={ev.id} />)} className={`event-banner has-detail ${ev.effects.length ? '' : 'calm'}`}>
       <strong>{ev.name}</strong> <span className="small">{ev.text}</span>
     </div>
   );

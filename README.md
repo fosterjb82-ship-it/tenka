@@ -51,6 +51,8 @@ Pick a clan, the number of AI opponents and a difficulty, then Begin.
 - **Events:** each season's event shows under the season name.
 - **Alliances:** click *ally?* next to a clan in the table to propose (your action). You'll be asked in Winter whether to stay allied.
 - **Decisions:** support, tactics, daimyo rerolls, casualties, retreats, upkeep, draft picks and alliance offers appear as dialogs when they're yours.
+- **Zoom:** mouse wheel or trackpad zooms at the pointer (up to 5×) any time; drag to pan when zoomed. Also the +, − and ⤢ buttons in the map's corner, the + / − / 0 keys, or pinch on a touch screen.
+- **Details:** rest the pointer for a second on a province or sea, a unit stack, a card, a clan (table or turn order), a unit type when choosing units, or the season's event, and a detail popup opens: income, castle, borders and armies; unit stats; full card rules and price; clan power and holdings.
 - **Board:** chips show units (D daimyo, S samurai, A ashigaru, C cavalry, Q arquebusiers, ⛵ ships); dashed chips with ↯ are routed. Dark squares are castle fortify levels. Hover for details.
 - **Sound:** music and effects start on your first click. *♪ Music* and *🔊 Sounds* (with volume sliders) are in the sidebar and on the menu; the settings are remembered.
 - The game autosaves in the browser (Continue on the menu); Save/Load file and Export log are at the bottom of the sidebar.

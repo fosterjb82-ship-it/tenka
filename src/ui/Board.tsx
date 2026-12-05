@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NEUTRAL, UNIT_TYPES, type Force, type GameData, type GameState, type Owner } from '../engine';
 import { UNIT_LETTER, placeName, rgb } from './logic';
 import { loadMask, paintOverlay, regionAt, regionCode, type Region, type RegionMask } from './mask';
+import { ProvinceDetail, StackDetail } from './Details';
+import { hoverDetail } from './Hover';
 
 export type Highlight = 'selected' | 'move' | 'attack' | 'option';
 
@@ -24,16 +26,93 @@ interface Props {
   onRegionClick: (r: Region) => void;
 }
 
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 5;
+
+interface View {
+  s: number;
+  x: number;
+  y: number;
+}
+
+/** Keep the zoomed map covering the frame (no empty edges). */
+export function clampView(v: View, w: number, h: number): View {
+  const s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.s));
+  return { s, x: Math.min(0, Math.max(w - w * s, v.x)), y: Math.min(0, Math.max(h - h * s, v.y)) };
+}
+
+/** Zoom by `factor` keeping the frame point (cx, cy) still. */
+export function zoomAt(v: View, factor: number, cx: number, cy: number, w: number, h: number): View {
+  const s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.s * factor));
+  const k = s / v.s;
+  return clampView({ s, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }, w, h);
+}
+
 export function Board({ game, data, highlights, onRegionClick }: Props) {
   const { board } = data.map;
   const [mask, setMask] = useState<RegionMask | null>(null);
   const [hover, setHover] = useState<{ region: Region; x: number; y: number } | null>(null);
+  const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef(game);
+  gameRef.current = game;
+  // Pointer drags pan the map; a drag is not a click.
+  const drag = useRef<{ id: number; x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; v: View } | null>(null);
 
   useEffect(() => {
     loadMask(`./${board.regionMask}`).then(setMask, (e) => console.error('Could not load the region mask', e));
   }, [board.regionMask]);
+
+  const frame = () => (wrapRef.current as HTMLDivElement).getBoundingClientRect();
+  const zoomBy = (factor: number, cx?: number, cy?: number) => {
+    const r = frame();
+    setView((v) => zoomAt(v, factor, cx ?? r.width / 2, cy ?? r.height / 2, r.width, r.height));
+  };
+
+  // Mouse wheel / trackpad zoom at the cursor (a native listener, so the page doesn't scroll).
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      hoverDetail.leave();
+      const r = el.getBoundingClientRect();
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      setView((v) => zoomAt(v, Math.exp(-delta * 0.0015), e.clientX - r.left, e.clientY - r.top, r.width, r.height));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Keyboard: + and - zoom, 0 resets (not while typing in a field).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '+' || e.key === '=') zoomBy(1.4);
+      else if (e.key === '-' || e.key === '_') zoomBy(1 / 1.4);
+      else if (e.key === '0') setView({ s: 1, x: 0, y: 0 });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Keep the view valid when the frame is resized.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      setView((v) => clampView(v, r.width, r.height));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Region tints: controller colour, then highlights on top, then hover.
   const controllerKey = useMemo(
@@ -70,44 +149,121 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mask, controllerKey, highlightKey, hoverKey]);
 
-  function toBoard(e: React.MouseEvent): { x: number; y: number } {
-    const rect = (wrapRef.current as HTMLDivElement).getBoundingClientRect();
+  /** Pointer position in board pixels (the layer's box already includes the zoom). */
+  function toBoard(e: { clientX: number; clientY: number }): { x: number; y: number } {
+    const rect = (layerRef.current as HTMLDivElement).getBoundingClientRect();
     return { x: ((e.clientX - rect.left) * board.width) / rect.width, y: ((e.clientY - rect.top) * board.height) / rect.height };
   }
 
-  function onMove(e: React.MouseEvent) {
-    if (!mask) return;
+  function onPointerDown(e: React.PointerEvent) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    dragged.current = false;
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), v: view };
+      drag.current = null;
+      return;
+    }
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      const r = frame();
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const p0 = pinch.current;
+      setView(zoomAt(p0.v, d / p0.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, r.width, r.height));
+      dragged.current = true;
+      return;
+    }
+    const dr = drag.current;
+    if (dr && dr.id === e.pointerId) {
+      const dx = e.clientX - dr.x;
+      const dy = e.clientY - dr.y;
+      if (!dr.moved && Math.hypot(dx, dy) > 5 && view.s > 1) {
+        dr.moved = true;
+        dragged.current = true;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        hoverDetail.leave();
+        setHover(null);
+      }
+      if (dr.moved) {
+        const r = frame();
+        setView((v) => clampView({ ...v, x: dr.vx + dx, y: dr.vy + dy }, r.width, r.height));
+        return;
+      }
+    }
+    onHover(e);
+  }
+
+  function onPointerUp(e: React.PointerEvent) {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (drag.current?.id === e.pointerId) drag.current = null;
+  }
+
+  function onHover(e: React.PointerEvent) {
+    if (!mask || e.pointerType === 'touch') return;
     const { x, y } = toBoard(e);
     const region = regionAt(mask, data, x, y);
-    const rect = (wrapRef.current as HTMLDivElement).getBoundingClientRect();
+    const rect = frame();
+    // A unit stack under the pointer shows that army; otherwise the province or sea.
+    const chip = (e.target as Element).closest?.('[data-stack]')?.getAttribute('data-stack');
+    if (chip) {
+      const [loc, owner] = chip.split('|') as [string, Owner];
+      hoverDetail.enter(`stack:${chip}`, () => <StackDetail game={gameRef.current} data={data} location={loc} owner={owner} />, e.clientX, e.clientY);
+    } else if (region) {
+      hoverDetail.enter(`region:${region.id}`, () => <ProvinceDetail game={gameRef.current} data={data} id={region.id} />, e.clientX, e.clientY);
+    } else {
+      hoverDetail.leave();
+    }
+    hoverDetail.move(e.clientX, e.clientY);
     if (!region) return setHover(null);
     setHover({ region, x: e.clientX - rect.left, y: e.clientY - rect.top });
   }
 
   function onClick(e: React.MouseEvent) {
     if (!mask) return;
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
     const { x, y } = toBoard(e);
     const region = regionAt(mask, data, x, y);
     if (region) onRegionClick(region);
   }
 
+  const zoomed = view.s > 1.001;
   return (
-    <div className="board" ref={wrapRef} onMouseMove={onMove} onMouseLeave={() => setHover(null)} onClick={onClick}
-      style={{ aspectRatio: `${board.width} / ${board.height}`, cursor: hover ? 'pointer' : 'default' }}>
-      <img src={`./${board.image}`} alt="Map of Sengoku Japan" draggable={false} />
-      <canvas ref={canvasRef} width={board.width} height={board.height} />
-      <svg viewBox={`0 0 ${board.width} ${board.height}`}>
-        {data.map.provinces.map((p) => (
-          <Stacks key={p.id} game={game} data={data} location={p.id} x={p.anchor[0]} y={p.anchor[1] + 32}
-            fortify={p.castle ? (game.provinces[p.id]?.fortify ?? 0) : 0} />
-        ))}
-        {data.map.seaZones.map((z) => (
-          <Stacks key={z.id} game={game} data={data} location={z.id} x={z.anchor[0]} y={z.anchor[1] + 52} fortify={0} />
-        ))}
-        {game.battle && <BattleMarker data={data} location={game.battle.location} />}
-      </svg>
+    <div className={`board ${zoomed ? 'zoomed' : ''}`} ref={wrapRef}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+      onPointerLeave={() => { setHover(null); hoverDetail.leave(); }} onClick={onClick}
+      style={{ aspectRatio: `${board.width} / ${board.height}`, cursor: drag.current?.moved ? 'grabbing' : hover ? 'pointer' : zoomed ? 'grab' : 'default' }}>
+      <div className="board-layer" ref={layerRef} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}>
+        <img src={`./${board.image}`} alt="Map of Sengoku Japan" draggable={false} />
+        <canvas ref={canvasRef} width={board.width} height={board.height} />
+        <svg viewBox={`0 0 ${board.width} ${board.height}`}>
+          {data.map.provinces.map((p) => (
+            <Stacks key={p.id} game={game} data={data} location={p.id} x={p.anchor[0]} y={p.anchor[1] + 32}
+              fortify={p.castle ? (game.provinces[p.id]?.fortify ?? 0) : 0} />
+          ))}
+          {data.map.seaZones.map((z) => (
+            <Stacks key={z.id} game={game} data={data} location={z.id} x={z.anchor[0]} y={z.anchor[1] + 52} fortify={0} />
+          ))}
+          {game.battle && <BattleMarker data={data} location={game.battle.location} />}
+        </svg>
+      </div>
       {!mask && <div className="board-loading">Loading map…</div>}
-      {hover && <Tooltip game={game} data={data} region={hover.region} x={hover.x} y={hover.y} />}
+      {hover && !drag.current?.moved && <div className="board-label" style={{ left: hover.x + 14, top: hover.y + 10 }}>{placeName(data, hover.region.id)}</div>}
+      <div className="zoom-controls" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+        <button title="Zoom in (+ or mouse wheel)" onClick={() => zoomBy(1.4)} disabled={view.s >= MAX_ZOOM}>+</button>
+        <button title="Zoom out (−)" onClick={() => zoomBy(1 / 1.4)} disabled={!zoomed}>−</button>
+        <button title="Show the whole map (0)" onClick={() => setView({ s: 1, x: 0, y: 0 })} disabled={!zoomed}>⤢</button>
+      </div>
+      {zoomed && <div className="zoom-level small">{Math.round(view.s * 100)}% · drag to pan</div>}
     </div>
   );
 }
@@ -144,7 +300,7 @@ function Stacks({ game, data, location, x, y, fortify }: { game: GameState; data
       {rows.map((r, i) => {
         const w = Math.max(30, r.text.length * 13 + 14);
         return (
-          <g key={i} transform={`translate(${x}, ${top + i * ROW})`} opacity={r.routed ? 0.55 : 1}>
+          <g key={i} transform={`translate(${x}, ${top + i * ROW})`} opacity={r.routed ? 0.55 : 1} data-stack={`${location}|${r.owner}`} className="stack-chip">
             <rect x={-w / 2} y={-11} width={w} height={22} rx={11} fill={ownerColor(data, r.owner)} stroke="#fff" strokeWidth={2}
               strokeDasharray={r.routed ? '4 3' : undefined} />
             <text x={0} y={6} textAnchor="middle" className="stack-text">{r.routed ? `↯ ${r.text}` : r.text}</text>
@@ -163,38 +319,5 @@ function BattleMarker({ data, location }: { data: GameData; location: string }) 
       <circle r={20} className="battle-marker" />
       <text y={8} textAnchor="middle" fontSize={24}>⚔</text>
     </g>
-  );
-}
-
-function Tooltip({ game, data, region, x, y }: { game: GameState; data: GameData; region: Region; x: number; y: number }) {
-  const lines: string[] = [];
-  if (region.kind === 'province') {
-    const p = data.provinceById[region.id]!;
-    const st = game.provinces[region.id]!;
-    lines.push(`${p.region} · ${p.type === 'both' ? 'rice & money' : p.type}: +${p.rice} rice, +${p.money} money`);
-    if (p.castle) lines.push(`Castle, fortify ${st.fortify}`);
-    if (p.port) lines.push(`Port on ${p.port}`);
-    if (!p.neighbors.length) lines.push('Island: reachable only by sea');
-    const c = st.controller;
-    lines.push(`Controlled by ${c === null ? 'nobody' : c === NEUTRAL ? 'neutral garrison' : data.clans[c].name}`);
-  } else {
-    const z = data.seaZoneById[region.id]!;
-    if (z.openOcean) lines.push('Open ocean: no coast, no trade');
-    if (z.trade) lines.push(`Trade zone (${z.trade})`);
-  }
-  const forces = (game.provinces[region.id] ?? game.seaZones[region.id])?.forces ?? {};
-  for (const [owner, f] of Object.entries(forces) as [Owner, Force][]) {
-    const who = owner === NEUTRAL ? 'Neutral' : data.clans[owner].name;
-    const r = forceText(f.ready);
-    const rt = forceText(f.routed);
-    lines.push(`${who}: ${[r, rt && `routed ${rt}`].filter(Boolean).join('; ')}`);
-  }
-  return (
-    <div className="tooltip" style={{ left: x + 16, top: y + 16 }}>
-      <strong>{placeName(data, region.id)}</strong>
-      {lines.map((l, i) => (
-        <div key={i}>{l}</div>
-      ))}
-    </div>
   );
 }

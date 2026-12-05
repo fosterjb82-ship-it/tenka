@@ -21,6 +21,8 @@ import {
 } from '../engine';
 import { allianceButton, EventBanner } from './Cards';
 import { countUnits, placeName, rgb, unitsLabel } from './logic';
+import { ClanDetail, UnitDetail } from './Details';
+import { hoverProps } from './Hover';
 
 export function ClanName({ data, clan }: { data: GameData; clan: ClanId }) {
   return (
@@ -54,7 +56,7 @@ export function TopBar({ game, data }: { game: GameState; data: GameData }) {
       </div>
       <div className="order">
         {game.order.map((c, i) => (
-          <span key={c} className={`order-chip ${c === active ? 'active' : ''} ${game.step === 'actions' && i < game.turnIndex ? 'done' : ''}`}
+          <span key={c} {...hoverProps(`clan:${c}`, () => <ClanDetail game={game} data={data} clan={c} />)} className={`order-chip has-detail ${c === active ? 'active' : ''} ${game.step === 'actions' && i < game.turnIndex ? 'done' : ''}`}
             style={{ borderColor: rgb(data.clans[c].color) }}>
             {data.clans[c].name}
           </span>
@@ -103,7 +105,7 @@ export function ClansTable({ game, data, me = null, myTurn = false, apply }: { g
             const land = UNIT_TYPES.filter((x) => x !== 'ship').reduce((n, x) => n + t[x], 0);
             return (
               <tr key={id}>
-                <td><ClanName data={data} clan={id} />{c.controller === 'human' ? ' ★' : ''}</td>
+                <td {...hoverProps(`clan:${id}`, () => <ClanDetail game={game} data={data} clan={id} />)} className="has-detail"><ClanName data={data} clan={id} />{c.controller === 'human' ? ' ★' : ''}</td>
                 <td>{controlledProvinces(game, id).length}{game.provinces[data.rules.game.kyoto]?.controller === id ? ' 👑' : ''}</td>
                 <td>{controlledCastles(game, id, data).length}</td>
                 <td>{c.rice}</td>
@@ -135,7 +137,7 @@ export function Log({ game }: { game: GameState }) {
 }
 
 /** +/− counters for choosing units (0..max of each). */
-export function UnitPicker({ data, max, value, onChange }: { data: GameData; max: UnitCounts; value: UnitCounts; onChange: (v: UnitCounts) => void }) {
+export function UnitPicker({ data, max, value, onChange, game, clan }: { data: GameData; max: UnitCounts; value: UnitCounts; onChange: (v: UnitCounts) => void; game?: GameState; clan?: ClanId }) {
   return (
     <div className="picker">
       {UNIT_TYPES.filter((t) => (max[t] ?? 0) > 0).map((t) => {
@@ -143,7 +145,7 @@ export function UnitPicker({ data, max, value, onChange }: { data: GameData; max
         const set = (k: number) => onChange({ ...value, [t]: Math.max(0, Math.min(max[t] ?? 0, k)) });
         return (
           <div key={t} className="picker-row">
-            <span>{data.units[t].name}</span>
+            <span {...(game ? hoverProps(`unit:${t}`, () => <UnitDetail game={game} data={data} unit={t} clan={clan ?? null} />) : {})} className={game ? 'has-detail' : ''}>{data.units[t].name}</span>
             <button onClick={() => set(n - 1)} disabled={n === 0}>−</button>
             <span className="picker-n">{n}</span>
             <button onClick={() => set(n + 1)} disabled={n >= (max[t] ?? 0)}>+</button>
@@ -179,7 +181,7 @@ export function MusterPanel({ game, data, clan, province, apply }: { game: GameS
   return (
     <div className="subpanel">
       <h3>Muster at {def.name} <span className="muted small">up to {limit} units</span></h3>
-      <UnitPicker data={data} max={max} value={units} onChange={setUnits} />
+      <UnitPicker data={data} max={max} value={units} onChange={setUnits} game={game} clan={clan} />
       <div className="small">
         Cost: {cost.rice} rice, {cost.money} money.{' '}
         {(Object.keys(max) as UnitType[]).map((t) => `${data.units[t].name} ${each(t).rice ? `${each(t).rice}r` : ''}${each(t).money ? `${each(t).money}m` : ''}${!each(t).rice && !each(t).money ? 'free' : ''}`).join(' · ')}
