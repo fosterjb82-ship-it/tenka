@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NEUTRAL, UNIT_TYPES, type Force, type GameData, type GameState, type Owner } from '../engine';
 import { UNIT_LETTER, placeName, rgb } from './logic';
 import { loadMask, paintOverlay, regionAt, regionCode, type Region, type RegionMask } from './mask';
-import { ProvinceDetail, StackDetail } from './Details';
+import { LEGEND_BOX, LegendDetail, ProvinceDetail, StackDetail } from './Details';
 import { hoverDetail } from './Hover';
 
 export type Highlight = 'selected' | 'move' | 'attack' | 'option';
@@ -53,6 +53,7 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
   const [mask, setMask] = useState<RegionMask | null>(null);
   const [hover, setHover] = useState<{ region: Region; x: number; y: number } | null>(null);
   const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
+  const [legend, setLegend] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -97,6 +98,7 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
       if (e.key === '+' || e.key === '=') zoomBy(1.4);
       else if (e.key === '-' || e.key === '_') zoomBy(1 / 1.4);
       else if (e.key === '0') setView({ s: 1, x: 0, y: 0 });
+      else if (e.key === 'l' || e.key === 'L') setLegend((v) => !v);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -212,6 +214,13 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
     const rect = frame();
     // A unit stack under the pointer shows that army; otherwise the province or sea.
     const chip = (e.target as Element).closest?.('[data-stack]')?.getAttribute('data-stack');
+    const L = LEGEND_BOX;
+    const onLegend = x >= L.x0 && x <= L.x1 && y >= L.y0 && y <= L.y1;
+    if (onLegend) {
+      hoverDetail.enter('legend', () => <LegendDetail data={data} />, e.clientX, e.clientY);
+      hoverDetail.move(e.clientX, e.clientY);
+      return setHover(null);
+    }
     if (chip) {
       const [loc, owner] = chip.split('|') as [string, Owner];
       hoverDetail.enter(`stack:${chip}`, () => <StackDetail game={gameRef.current} data={data} location={loc} owner={owner} />, e.clientX, e.clientY);
@@ -262,7 +271,15 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
         <button title="Zoom in (+ or mouse wheel)" onClick={() => zoomBy(1.4)} disabled={view.s >= MAX_ZOOM}>+</button>
         <button title="Zoom out (−)" onClick={() => zoomBy(1 / 1.4)} disabled={!zoomed}>−</button>
         <button title="Show the whole map (0)" onClick={() => setView({ s: 1, x: 0, y: 0 })} disabled={!zoomed}>⤢</button>
+        <button title="Legend (L)" className={legend ? 'on' : ''} onClick={() => setLegend((v) => !v)}>?</button>
       </div>
+      {legend && (
+        <div className="legend-panel" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
+          onPointerMove={(e) => { e.stopPropagation(); setHover(null); hoverDetail.leave(); }} onWheel={(e) => e.stopPropagation()}>
+          <button className="legend-close" title="Close (L)" onClick={() => setLegend(false)}>×</button>
+          <LegendDetail data={data} />
+        </div>
+      )}
       {zoomed && <div className="zoom-level small">{Math.round(view.s * 100)}% · drag to pan</div>}
     </div>
   );

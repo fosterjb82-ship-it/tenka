@@ -16,7 +16,7 @@ import {
   type UnitCounts,
   type UnitType,
 } from '../engine';
-import { placeName, rgb } from './logic';
+import { placeName, rgb, UNIT_LETTER } from './logic';
 
 const ERA = ['I', 'II', 'III'];
 
@@ -208,6 +208,70 @@ export function EventDetail({ data, id }: { data: GameData; id: string }) {
       <div className="detail-sub">Season event{ev.nanban ? ' · Nanban (foreign trade)' : ''}</div>
       <p className="detail-text">{ev.text}</p>
       <div className="small muted">Events last until the end of the season.</div>
+    </div>
+  );
+}
+
+/** Board-pixel box of the legend printed on the map art. */
+export const LEGEND_BOX = { x0: 900, y0: 1190, x1: 1182, y1: 1486 };
+
+/** A symbol cut straight from the map art, so it matches the board exactly. */
+function MapIcon({ data, x, y, size = 24 }: { data: GameData; x: number; y: number; size?: number }) {
+  return (
+    <span className="map-icon" style={{
+      width: size, height: size, backgroundImage: `url(./${data.map.board.image})`,
+      backgroundPosition: `${-(x - size / 2)}px ${-(y - size / 2)}px`, backgroundSize: `${data.map.board.width}px ${data.map.board.height}px`,
+    }} />
+  );
+}
+
+function Chip({ color, text, routed }: { color: string; text: string; routed?: boolean }) {
+  return <span className={`legend-chip ${routed ? 'routed' : ''}`} style={{ background: color }}>{routed ? `↯ ${text}` : text}</span>;
+}
+
+/** Everything the board shows: the map's own symbols plus what the game draws on top. */
+export function LegendDetail({ data }: { data: GameData }) {
+  const castles = data.map.provinces.filter((p) => p.castle).length;
+  const sample = rgb(data.clans.oda.color);
+  return (
+    <div className="detail legend">
+      <h4>Legend</h4>
+      <div className="legend-grid">
+        <div className="legend-col">
+          <div className="legend-head">Map</div>
+          <div><MapIcon data={data} x={934} y={1247} /> Castle ({castles}): muster and fortify here</div>
+          <div><MapIcon data={data} x={934} y={1272} /> Port: ships can be mustered here</div>
+          <div><MapIcon data={data} x={934} y={1297} /> Rice province</div>
+          <div><MapIcon data={data} x={934} y={1322} /> Money province</div>
+          <div><MapIcon data={data} x={934} y={1347} /> Kyoto, the capital: hold it to win</div>
+          <div><span className="legend-swatch trade">◆</span> Trade route on a sea zone (ships there earn money)</div>
+          <div className="legend-head">Clans <span className="muted small">(provinces are tinted by controller)</span></div>
+          <div className="legend-clans">
+            {data.seatOrder.map((c) => (
+              <span key={c}><span className="swatch" style={{ background: rgb(data.clans[c].color) }} />{data.clans[c].name}</span>
+            ))}
+            <span><span className="swatch" style={{ background: 'rgb(120,112,96)' }} />Neutral</span>
+          </div>
+        </div>
+        <div className="legend-col">
+          <div className="legend-head">Units</div>
+          <div><Chip color={sample} text="A3 S2 D" /> an army: letter + count</div>
+          <div className="legend-letters small">
+            {(['daimyo', 'samurai', 'ashigaru', 'cavalry', 'arquebusier', 'ship'] as UnitType[]).map((t) => (
+              <span key={t}><b>{UNIT_LETTER[t]}</b> {data.units[t].name}</span>
+            ))}
+          </div>
+          <div><Chip color={sample} text="S1" routed /> routed: can't move or fight until it rallies</div>
+          <div><span className="legend-fortify">2</span> castle fortify level</div>
+          <div><span className="legend-battle">⚔</span> battle being fought</div>
+          <div className="legend-head">Highlights</div>
+          <div><span className="legend-swatch" style={{ background: 'rgba(255,214,92,.8)' }} /> selected</div>
+          <div><span className="legend-swatch" style={{ background: 'rgba(255,255,255,.9)' }} /> you can move here</div>
+          <div><span className="legend-swatch" style={{ background: 'rgba(230,60,50,.85)' }} /> moving here starts a battle</div>
+          <div><span className="legend-swatch" style={{ background: 'rgba(120,200,255,.85)' }} /> a choice to pick (retreats, sea routes)</div>
+        </div>
+      </div>
+      <div className="small muted">Rest the pointer on anything for a second for its details. Wheel or + / − to zoom, drag to pan.</div>
     </div>
   );
 }

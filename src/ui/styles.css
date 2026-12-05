@@ -163,7 +163,7 @@ table.clans td, table.clans th { padding: 2px 4px; }
 .board.zoomed .board-layer { transition: none; }
 .board svg .stack-chip { pointer-events: visiblePainted; cursor: help; }
 .board-label { position: absolute; pointer-events: none; background: rgba(20,32,48,.85); color: #fff; font-size: 12px; padding: 2px 7px; border-radius: 4px; white-space: nowrap; z-index: 4; }
-.zoom-controls { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 6; }
+.zoom-controls { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 6; }
 .zoom-controls button { width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; background: rgba(241,230,204,.92); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .zoom-level { position: absolute; left: 10px; bottom: 10px; background: rgba(20,32,48,.75); color: #fff; padding: 2px 8px; border-radius: 4px; pointer-events: none; z-index: 6; }
 
@@ -179,3 +179,22 @@ table.clans td, table.clans th { padding: 2px 4px; }
 .detail-table.units th { font-weight: 600; }
 .detail-forces { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 5px; display: grid; gap: 2px; }
 .has-detail { cursor: help; }
+
+/* Legend */
+.legend-panel { position: absolute; top: 10px; right: 54px; z-index: 7; max-width: min(560px, calc(100% - 64px)); max-height: calc(100% - 20px); overflow: auto;
+  background: #fbf4e2; border: 1px solid var(--line); border-top: 3px solid var(--red); border-radius: 8px; padding: 10px 12px; box-shadow: 0 6px 22px rgba(0,0,0,.45); font-size: 13px; cursor: default; }
+.legend-close { position: absolute; top: 4px; right: 6px; padding: 0 7px; font-size: 18px; line-height: 1.2; background: none; border: none; }
+.detail-popup:has(.legend) { max-width: 560px; }
+.legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin-bottom: 6px; }
+.legend-col > div { display: flex; align-items: center; gap: 7px; margin: 3px 0; }
+.legend-head { font-weight: 600; margin-top: 6px !important; border-bottom: 1px solid var(--line); }
+.map-icon { display: inline-block; flex: none; border-radius: 4px; background-repeat: no-repeat; }
+.legend-clans { display: grid !important; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.legend-letters { display: grid !important; grid-template-columns: 1fr 1fr; gap: 1px 8px; padding-left: 4px; }
+.legend-chip { flex: none; color: #fff; font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.legend-chip.routed { opacity: .6; border-style: dashed; }
+.legend-fortify { flex: none; width: 20px; height: 20px; display: inline-grid; place-items: center; background: #2b2118; color: #fff; font-weight: 700; border-radius: 3px; font-size: 12px; }
+.legend-battle { flex: none; width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(178,40,38,.9); color: #fff; }
+.legend-swatch { flex: none; width: 22px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.35); display: inline-block; }
+.legend-swatch.trade { border: none; width: auto; height: auto; color: var(--gold); font-size: 15px; }
+@media (max-width: 700px) { .legend-grid { grid-template-columns: 1fr; } }
