@@ -54,7 +54,7 @@ function readPng(path: string): { width: number; height: number; rgba: Uint8Clam
 }
 
 describe('click mask', () => {
-  const png = readPng(new URL('../assets/tenka_map_v02_regions.png', import.meta.url).pathname);
+  const png = readPng(new URL('../assets/tenka_map_v03_regions.png', import.meta.url).pathname);
   const mask = decodeMask(png.rgba, png.width, png.height);
 
   it('finds every province and sea zone at its anchor', () => {

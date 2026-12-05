@@ -110,6 +110,10 @@ export interface BoardDef {
   image: string;
   regionMask: string;
   maskEncoding: string;
+  /** The legend printed on the map art: its box and the centre of each symbol (board pixels). */
+  legend: { box: [number, number, number, number]; iconSize: number; icons: Record<'castle' | 'port' | 'rice' | 'money' | 'kyoto', [number, number]> };
+  /** The art this board was built from (scripts/build-map-v03.py). */
+  source?: unknown;
 }
 
 export interface MapDef {

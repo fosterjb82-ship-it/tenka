@@ -1,10 +1,167 @@
 {
  "board": {
-  "width": 1200,
-  "height": 1500,
-  "image": "tenka_map_v02.png",
-  "regionMask": "tenka_map_v02_regions.png",
-  "maskEncoding": "R channel = province index+1 (provinces[] order), G channel = sea zone index+1 (seaZones[] order), black = border/none"
+  "width": 1030,
+  "height": 1270,
+  "image": "tenka_map_v03.png",
+  "regionMask": "tenka_map_v03_regions.png",
+  "maskEncoding": "R channel = province index+1 (provinces[] order), G channel = sea zone index+1 (seaZones[] order), black = border/none",
+  "legend": {
+   "box": [
+    784,
+    1014,
+    1020,
+    1260
+   ],
+   "iconSize": 20,
+   "icons": {
+    "castle": [
+     810,
+     1059
+    ],
+    "port": [
+     810,
+     1080
+    ],
+    "rice": [
+     810,
+     1102
+    ],
+    "money": [
+     810,
+     1123
+    ],
+    "kyoto": [
+     810,
+     1144
+    ]
+   }
+  },
+  "source": {
+   "image": "tenka_map_v02.png",
+   "regionMask": "tenka_map_v02_regions.png",
+   "provinceAnchors": {
+    "satsuma": [
+     361,
+     1328
+    ],
+    "higo": [
+     363,
+     1231
+    ],
+    "hizen": [
+     271,
+     1209
+    ],
+    "aki": [
+     447,
+     979
+    ],
+    "iwami": [
+     396,
+     964
+    ],
+    "izumo": [
+     456,
+     913
+    ],
+    "harima": [
+     526,
+     872
+    ],
+    "kyoto": [
+     615,
+     896
+    ],
+    "settsu": [
+     599,
+     938
+    ],
+    "yamato": [
+     650,
+     955
+    ],
+    "kii": [
+     653,
+     1005
+    ],
+    "ise": [
+     705,
+     925
+    ],
+    "omi": [
+     647,
+     846
+    ],
+    "owari": [
+     721,
+     833
+    ],
+    "mino": [
+     714,
+     740
+    ],
+    "mikawa": [
+     786,
+     855
+    ],
+    "totomi": [
+     831,
+     826
+    ],
+    "suruga": [
+     849,
+     768
+    ],
+    "kai": [
+     824,
+     729
+    ],
+    "shinano": [
+     781,
+     686
+    ],
+    "etchu": [
+     649,
+     646
+    ],
+    "echizen": [
+     625,
+     737
+    ],
+    "echigo": [
+     817,
+     507
+    ],
+    "kozuke": [
+     861,
+     605
+    ],
+    "musashi": [
+     931,
+     676
+    ],
+    "sagami": [
+     884,
+     747
+    ],
+    "dewa": [
+     823,
+     346
+    ],
+    "mutsu": [
+     890,
+     291
+    ],
+    "tosa": [
+     466,
+     1111
+    ],
+    "sado": [
+     730,
+     518
+    ]
+   }
+  }
  },
  "provinces": [
   {
@@ -26,8 +183,8 @@
     "S3"
    ],
    "anchor": [
-    361,
-    1328
+    231,
+    1198
    ],
    "maskColor": [
     1,
@@ -55,8 +212,8 @@
     "S3"
    ],
    "anchor": [
-    363,
-    1231
+    233,
+    1101
    ],
    "maskColor": [
     2,
@@ -84,8 +241,8 @@
     "S10"
    ],
    "anchor": [
-    271,
-    1209
+    141,
+    1079
    ],
    "maskColor": [
     3,
@@ -114,8 +271,8 @@
     "S10"
    ],
    "anchor": [
-    447,
-    979
+    317,
+    849
    ],
    "maskColor": [
     4,
@@ -142,8 +299,8 @@
     "S10"
    ],
    "anchor": [
-    396,
-    964
+    266,
+    834
    ],
    "maskColor": [
     5,
@@ -171,8 +328,8 @@
     "S10"
    ],
    "anchor": [
-    456,
-    913
+    326,
+    783
    ],
    "maskColor": [
     6,
@@ -204,8 +361,8 @@
     "S10"
    ],
    "anchor": [
-    526,
-    872
+    396,
+    742
    ],
    "maskColor": [
     7,
@@ -234,8 +391,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    615,
-    896
+    485,
+    766
    ],
    "maskColor": [
     8,
@@ -264,8 +421,8 @@
     "S3"
    ],
    "anchor": [
-    599,
-    938
+    469,
+    808
    ],
    "maskColor": [
     9,
@@ -292,8 +449,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    650,
-    955
+    520,
+    825
    ],
    "maskColor": [
     10,
@@ -322,8 +479,8 @@
     "S4"
    ],
    "anchor": [
-    653,
-    1005
+    523,
+    875
    ],
    "maskColor": [
     11,
@@ -354,8 +511,8 @@
     "S4"
    ],
    "anchor": [
-    705,
-    925
+    575,
+    795
    ],
    "maskColor": [
     12,
@@ -383,8 +540,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    647,
-    846
+    517,
+    716
    ],
    "maskColor": [
     13,
@@ -413,8 +570,8 @@
     "S4"
    ],
    "anchor": [
-    721,
-    833
+    591,
+    703
    ],
    "maskColor": [
     14,
@@ -445,8 +602,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    714,
-    740
+    584,
+    610
    ],
    "maskColor": [
     15,
@@ -476,8 +633,8 @@
     "S4"
    ],
    "anchor": [
-    786,
-    855
+    656,
+    725
    ],
    "maskColor": [
     16,
@@ -505,8 +662,8 @@
     "S4"
    ],
    "anchor": [
-    831,
-    826
+    701,
+    696
    ],
    "maskColor": [
     17,
@@ -536,8 +693,8 @@
     "S4"
    ],
    "anchor": [
-    849,
-    768
+    719,
+    638
    ],
    "maskColor": [
     18,
@@ -566,8 +723,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    824,
-    729
+    694,
+    599
    ],
    "maskColor": [
     19,
@@ -595,8 +752,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    781,
-    686
+    651,
+    556
    ],
    "maskColor": [
     20,
@@ -625,8 +782,8 @@
     "S9"
    ],
    "anchor": [
-    649,
-    646
+    519,
+    516
    ],
    "maskColor": [
     21,
@@ -656,8 +813,8 @@
     "S9"
    ],
    "anchor": [
-    625,
-    737
+    495,
+    607
    ],
    "maskColor": [
     22,
@@ -688,8 +845,8 @@
     "S9"
    ],
    "anchor": [
-    817,
-    507
+    687,
+    377
    ],
    "maskColor": [
     23,
@@ -717,8 +874,8 @@
    ],
    "seaZones": [],
    "anchor": [
-    861,
-    605
+    731,
+    475
    ],
    "maskColor": [
     24,
@@ -747,8 +904,8 @@
     "S6"
    ],
    "anchor": [
-    931,
-    676
+    801,
+    546
    ],
    "maskColor": [
     25,
@@ -778,8 +935,8 @@
     "S6"
    ],
    "anchor": [
-    884,
-    747
+    754,
+    617
    ],
    "maskColor": [
     26,
@@ -806,8 +963,8 @@
     "S8"
    ],
    "anchor": [
-    823,
-    346
+    693,
+    216
    ],
    "maskColor": [
     27,
@@ -838,8 +995,8 @@
     "S8"
    ],
    "anchor": [
-    890,
-    291
+    760,
+    161
    ],
    "maskColor": [
     28,
@@ -863,8 +1020,8 @@
     "S3"
    ],
    "anchor": [
-    466,
-    1111
+    336,
+    981
    ],
    "maskColor": [
     29,
@@ -888,8 +1045,8 @@
     "S9"
    ],
    "anchor": [
-    730,
-    518
+    600,
+    388
    ],
    "maskColor": [
     30,
@@ -912,8 +1069,8 @@
     "S10"
    ],
    "anchor": [
-    0,
-    435
+    34,
+    558
    ],
    "maskColor": [
     0,
@@ -937,8 +1094,8 @@
     "S10"
    ],
    "anchor": [
-    0,
-    1499
+    86,
+    1118
    ],
    "maskColor": [
     0,
@@ -967,8 +1124,8 @@
     "S10"
    ],
    "anchor": [
-    614,
-    1312
+    474,
+    994
    ],
    "maskColor": [
     0,
@@ -996,8 +1153,8 @@
     "S6"
    ],
    "anchor": [
-    1074,
-    1499
+    786,
+    806
    ],
    "maskColor": [
     0,
@@ -1013,11 +1170,12 @@
    "coastalProvinces": [],
    "neighbors": [
     "S4",
-    "S6"
+    "S6",
+    "S7"
    ],
    "anchor": [
-    1199,
-    544
+    994,
+    518
    ],
    "maskColor": [
     0,
@@ -1041,8 +1199,8 @@
     "S7"
    ],
    "anchor": [
-    1030,
-    465
+    890,
+    462
    ],
    "maskColor": [
     0,
@@ -1059,12 +1217,13 @@
     "mutsu"
    ],
    "neighbors": [
+    "S5",
     "S6",
     "S8"
    ],
    "anchor": [
-    1199,
-    0
+    874,
+    150
    ],
    "maskColor": [
     0,
@@ -1088,8 +1247,8 @@
     "S9"
    ],
    "anchor": [
-    227,
-    0
+    438,
+    126
    ],
    "maskColor": [
     0,
@@ -1115,8 +1274,8 @@
     "S10"
    ],
    "anchor": [
-    472,
-    554
+    362,
+    422
    ],
    "maskColor": [
     0,
@@ -1143,8 +1302,8 @@
     "S9"
    ],
    "anchor": [
-    225,
-    918
+    170,
+    846
    ],
    "maskColor": [
     0,

@@ -22,4 +22,19 @@ describe('map data', () => {
     expect(data.provinceById.tosa?.neighbors).toEqual([]);
     expect(data.provinceById.sado?.neighbors).toEqual([]);
   });
+
+  it('v0.3: the Eastern Ocean (S5) touches S4, S6 and S7', () => {
+    expect(data.seaZoneById.S5?.neighbors).toEqual(['S4', 'S6', 'S7']);
+    expect(data.seaZoneById.S7?.neighbors).toContain('S5');
+  });
+
+  it('v0.3: every anchor (where armies and fleets are drawn) is on the board', () => {
+    const { width, height } = data.map.board;
+    for (const r of [...data.map.provinces, ...data.map.seaZones]) {
+      expect(r.anchor[0], r.id).toBeGreaterThan(0);
+      expect(r.anchor[0], r.id).toBeLessThan(width);
+      expect(r.anchor[1], r.id).toBeGreaterThan(0);
+      expect(r.anchor[1], r.id).toBeLessThan(height);
+    }
+  });
 });

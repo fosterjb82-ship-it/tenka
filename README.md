@@ -21,14 +21,15 @@ npm run sim -- 20 6 1   # headless AI games: [games] [clans] [first seed] [--dif
 ## Layout
 
 ```
-assets/        board art and click mask (served at the site root)
+assets/        board art and click mask, map v0.3 (served at the site root)
+art/           source art (map v0.2) that scripts/build-map-v03.py builds the board from
 data/          map.json, clans.json, units.json, rules.json (all tunables),
                cards.era1-3.json, cards.clan.json, events.json
 src/engine/    rules engine: pure TypeScript, no UI imports
 src/ui/        React UI (board, panels, modals, menu)
 src/ui/audio/  synthesized music and sound effects (Web Audio, no audio files)
 src/ai/        AI players (ai.ts: one pure function from state to action)
-scripts/       headless simulation
+scripts/       headless simulation; build-map-v03.py (rebuilds the board art, mask and map.json coordinates)
 tests/         Vitest suites
 ```
 
@@ -81,6 +82,10 @@ Everything is synthesized in the browser with the Web Audio API (`src/ui/audio/`
 - **Instruments** (`synth.ts`): koto (plucked string, Karplus-Strong), shakuhachi (breathy flute with bends and vibrato), taiko, temple bell, wind chime, hyōshigi clappers, horagai conch horn, plus footsteps, waves, armour, coins, paper and hammering.
 - **Music** (`music.ts`): made up as it plays in the *in* scale (D, E♭, G, A, B♭). *Peace*: slow koto phrases over a low drone, with silences and the odd shakuhachi line and temple bell. *War*: taiko patterns, a driving koto ostinato and shakuhachi calls. War plays while you are in a battle (or confirming an attack) and for a few seconds after.
 - **Effects** (`cues.ts`): new log lines are mapped to cues (battle horn, dice, your battle won/lost, capture, march, sail, muster, fortify, cards, coins, season chime, events, alliances, betrayal, a fallen daimyo, turmoil at its cap, era gong, victory/defeat). At most three play per update, most important first, so fast AI turns don't pile up.
+
+## Map v0.3
+
+The board is cropped tighter around Japan than the v0.2 art (1030×1270 instead of 1200×1500), so the land fills about 19% of the map instead of 14% and shows about 18% larger. The open-ocean strips (S1 west, S5 east) were rebuilt at the new edges, and S5 now also touches S7 (Eastern Ocean: S4, S6, S7). Sea zones have anchors in open water, so fleets in every zone are drawn on the map. `python3 scripts/build-map-v03.py` regenerates everything from `art/` and checks that the sea zones that touch on the map are exactly the ones `map.json` lists as neighbours.
 
 ## Demo rule defaults (spec gaps)
 

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NEUTRAL, UNIT_TYPES, type Force, type GameData, type GameState, type Owner } from '../engine';
 import { UNIT_LETTER, placeName, rgb } from './logic';
 import { loadMask, paintOverlay, regionAt, regionCode, type Region, type RegionMask } from './mask';
-import { LEGEND_BOX, LegendDetail, ProvinceDetail, StackDetail } from './Details';
+import { LegendDetail, ProvinceDetail, StackDetail } from './Details';
 import { hoverDetail } from './Hover';
 
 export type Highlight = 'selected' | 'move' | 'attack' | 'option';
@@ -214,8 +214,8 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
     const rect = frame();
     // A unit stack under the pointer shows that army; otherwise the province or sea.
     const chip = (e.target as Element).closest?.('[data-stack]')?.getAttribute('data-stack');
-    const L = LEGEND_BOX;
-    const onLegend = x >= L.x0 && x <= L.x1 && y >= L.y0 && y <= L.y1;
+    const [lx0, ly0, lx1, ly1] = board.legend.box;
+    const onLegend = x >= lx0 && x <= lx1 && y >= ly0 && y <= ly1;
     if (onLegend) {
       hoverDetail.enter('legend', () => <LegendDetail data={data} />, e.clientX, e.clientY);
       hoverDetail.move(e.clientX, e.clientY);
@@ -260,7 +260,7 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
               fortify={p.castle ? (game.provinces[p.id]?.fortify ?? 0) : 0} />
           ))}
           {data.map.seaZones.map((z) => (
-            <Stacks key={z.id} game={game} data={data} location={z.id} x={z.anchor[0]} y={z.anchor[1] + 52} fortify={0} />
+            <Stacks key={z.id} game={game} data={data} location={z.id} x={z.anchor[0]} y={z.anchor[1]} fortify={0} />
           ))}
           {game.battle && <BattleMarker data={data} location={game.battle.location} />}
         </svg>

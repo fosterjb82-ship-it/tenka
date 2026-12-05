@@ -212,11 +212,11 @@ export function EventDetail({ data, id }: { data: GameData; id: string }) {
   );
 }
 
-/** Board-pixel box of the legend printed on the map art. */
-export const LEGEND_BOX = { x0: 900, y0: 1190, x1: 1182, y1: 1486 };
 
 /** A symbol cut straight from the map art, so it matches the board exactly. */
-function MapIcon({ data, x, y, size = 24 }: { data: GameData; x: number; y: number; size?: number }) {
+function MapIcon({ data, at }: { data: GameData; at: [number, number] }) {
+  const size = data.map.board.legend.iconSize;
+  const [x, y] = at;
   return (
     <span className="map-icon" style={{
       width: size, height: size, backgroundImage: `url(./${data.map.board.image})`,
@@ -239,11 +239,11 @@ export function LegendDetail({ data }: { data: GameData }) {
       <div className="legend-grid">
         <div className="legend-col">
           <div className="legend-head">Map</div>
-          <div><MapIcon data={data} x={934} y={1247} /> Castle ({castles}): muster and fortify here</div>
-          <div><MapIcon data={data} x={934} y={1272} /> Port: ships can be mustered here</div>
-          <div><MapIcon data={data} x={934} y={1297} /> Rice province</div>
-          <div><MapIcon data={data} x={934} y={1322} /> Money province</div>
-          <div><MapIcon data={data} x={934} y={1347} /> Kyoto, the capital: hold it to win</div>
+          <div><MapIcon data={data} at={data.map.board.legend.icons.castle} /> Castle ({castles}): muster and fortify here</div>
+          <div><MapIcon data={data} at={data.map.board.legend.icons.port} /> Port: ships can be mustered here</div>
+          <div><MapIcon data={data} at={data.map.board.legend.icons.rice} /> Rice province</div>
+          <div><MapIcon data={data} at={data.map.board.legend.icons.money} /> Money province</div>
+          <div><MapIcon data={data} at={data.map.board.legend.icons.kyoto} /> Kyoto, the capital: hold it to win</div>
           <div><span className="legend-swatch trade">◆</span> Trade route on a sea zone (ships there earn money)</div>
           <div className="legend-head">Clans <span className="muted small">(provinces are tinted by controller)</span></div>
           <div className="legend-clans">
