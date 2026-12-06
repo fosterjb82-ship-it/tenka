@@ -283,6 +283,13 @@ export interface GameState {
 // ---- Actions ---------------------------------------------------------------
 
 /** Any action. `why`: a short reason an AI gives, written to the log with the action. */
+/** One group of a March: where it goes (Takeda cavalry may pass `via`). */
+export interface MarchLeg {
+  to: string;
+  units: UnitCounts;
+  via?: string;
+}
+
 export type Action = ActionBody & { why?: string };
 
 export type ActionBody =
@@ -294,7 +301,8 @@ export type ActionBody =
   | { type: 'kyotoFirst'; clan: ClanId; goFirst: boolean }
   | { type: 'disband'; clan: ClanId; removals: Removal[] }
   /** Land units to an adjacent province. `via`: Takeda cavalry's second step. */
-  | { type: 'march'; clan: ClanId; from: string; to: string; units: UnitCounts; via?: string }
+  /** A March; `also` sends more groups from the same province elsewhere (at most one of all the moves may start a battle). */
+  | { type: 'march'; clan: ClanId; from: string; to: string; units: UnitCounts; via?: string; also?: MarchLeg[] }
   /** Land units through a chain of sea zones holding your ships. */
   | { type: 'seaMarch'; clan: ClanId; from: string; path: string[]; to: string; units: UnitCounts }
   | { type: 'navalMove'; clan: ClanId; from: string; to: string; ships: number }

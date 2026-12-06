@@ -623,9 +623,19 @@ function decide(s: GameState, data: GameData, d: Decision): Action {
   }
 }
 
-/** Back the side that isn't the province leader, never against an ally; stay out if the support would likely be wasted. */
+/** Support our own battle when it helps; otherwise back the side that isn't the province leader, never against an ally; stay out if the support would likely be wasted. */
 function supportSide(s: GameState, data: GameData, clan: ClanId, sides: Side[], p: Profile): Side | null {
   const b = currentBattle(s);
+  if (clan === b.attacker || clan === b.defender) {
+    // Our own battle: bring the neighbours in when they make a real difference (losing routs them).
+    const side: Side = clan === b.attacker ? 'attacker' : 'defender';
+    const samples = Math.min(80, p.samples);
+    const win = (sup: Battle['supporters']) => {
+      const o = estimateFrom(s, data, { ...b, supporters: sup }, samples).attackerWins;
+      return side === 'attacker' ? o : 1 - o;
+    };
+    return win([...b.supporters, { clan, side }]) - win(b.supporters) >= 0.05 ? side : null;
+  }
   const ally = clanState(s, clan).ally;
   const who = (side: Side): Owner => (side === 'attacker' ? b.attacker : b.defender);
   if (ally) {

@@ -9,6 +9,7 @@ import {
   type ClanId,
   type GameData,
   type GameState,
+  type MarchLeg,
   type UnitCounts,
   type UnitType,
 } from '../engine';
@@ -45,26 +46,63 @@ function hostile(s: GameState, clan: ClanId, at: string): boolean {
   return ownersAt(s, at).some((o) => o !== clan);
 }
 
-/** Provinces the selected units can March to (including Takeda cavalry's 2-step moves). */
-export function marchTargets(s: GameState, data: GameData, clan: ClanId, from: string, units: UnitCounts): Target[] {
+/** One March action from its groups (the first is the main move, the rest go in `also`). */
+export function marchAction(clan: ClanId, from: string, legs: MarchLeg[]): Extract<Action, { type: 'march' }> {
+  const [first, ...rest] = legs as [MarchLeg, ...MarchLeg[]];
+  return { type: 'march', clan, from, ...first, ...(rest.length ? { also: rest } : {}) };
+}
+
+/** The groups of a March action. */
+export function marchLegs(a: Action): MarchLeg[] {
+  if (a.type !== 'march') return [];
+  const { to, units, via } = a;
+  return [{ to, units, ...(via !== undefined ? { via } : {}) }, ...(a.also ?? [])];
+}
+
+/** A whole March, ready to play: the target is its battle, if any of its groups starts one. */
+export function marchGo(s: GameState, a: Action): Target {
+  const legs = marchLegs(a);
+  const clan = a.clan as ClanId;
+  const fight = legs.find((l) => hostile(s, clan, l.to));
+  return { to: (fight ?? legs[0])?.to ?? '', action: a, battle: !!fight };
+}
+
+/** Would land units entering this province fight? */
+export function fightsAt(s: GameState, clan: ClanId, at: string): boolean {
+  return hostile(s, clan, at);
+}
+
+/** The units still in `from` after the planned groups leave. */
+export function unitsLeft(here: UnitCounts, legs: MarchLeg[]): UnitCounts {
+  const out: UnitCounts = {};
+  for (const t of UNIT_TYPES) {
+    const n = (here[t] ?? 0) - legs.reduce((k, l) => k + (l.units[t] ?? 0), 0);
+    if (n > 0) out[t] = n;
+  }
+  return out;
+}
+
+/**
+ * Provinces the selected units can March to (including Takeda cavalry's
+ * 2-step moves). `planned` are groups already sent elsewhere in the same
+ * March: each target's action carries them too, so a second battle or a
+ * repeated destination is not offered.
+ */
+export function marchTargets(s: GameState, data: GameData, clan: ClanId, from: string, units: UnitCounts, planned: MarchLeg[] = []): Target[] {
   if (countUnits(units) === 0) return [];
   const out: Target[] = [];
   const seen = new Set<string>();
-  for (const to of data.provinceById[from]?.neighbors ?? []) {
-    const action: Action = { type: 'march', clan, from, to, units };
-    if (validateAction(s, action, data) === null) {
-      out.push({ to, action, battle: hostile(s, clan, to) });
-      seen.add(to);
-    }
-  }
+  const tryLeg = (leg: MarchLeg) => {
+    const action = marchAction(clan, from, [...planned, leg]);
+    if (validateAction(s, action, data) !== null) return;
+    out.push({ to: leg.to, action, battle: hostile(s, clan, leg.to) });
+    seen.add(leg.to);
+  };
+  for (const to of data.provinceById[from]?.neighbors ?? []) tryLeg({ to, units });
   for (const via of data.provinceById[from]?.neighbors ?? []) {
     for (const to of data.provinceById[via]?.neighbors ?? []) {
       if (to === from || seen.has(to)) continue;
-      const action: Action = { type: 'march', clan, from, to, via, units };
-      if (validateAction(s, action, data) === null) {
-        out.push({ to, action, battle: hostile(s, clan, to) });
-        seen.add(to);
-      }
+      tryLeg({ to, via, units });
     }
   }
   return out;

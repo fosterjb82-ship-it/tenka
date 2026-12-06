@@ -5,7 +5,7 @@ import { startBattle } from './battle';
 import type { GameData } from './data';
 import { addUnits, countOf, ownersAt, removeUnits, totalCount, unitsAt } from './forces';
 import { areAllied, clanState } from './queries';
-import { EngineError, NEUTRAL, UNIT_TYPES, type ClanId, type GameState, type Owner, type UnitCounts } from './types';
+import { EngineError, NEUTRAL, UNIT_TYPES, type ClanId, type GameState, type MarchLeg, type Owner, type UnitCounts } from './types';
 import { betray, log, setController } from './util';
 
 function provinceName(data: GameData, id: string): string {
@@ -83,13 +83,10 @@ function describe(data: GameData, units: UnitCounts): string {
     .join(', ');
 }
 
-export function march(
-  state: GameState,
-  data: GameData,
-  a: { clan: ClanId; from: string; to: string; units: UnitCounts; via?: string },
-): boolean {
-  const { clan, from, to, via } = a;
-  const army = landArmy(state, data, clan, from, a.units);
+/** Checks one group of a March (without moving it); returns its units. */
+function checkLeg(state: GameState, data: GameData, clan: ClanId, from: string, leg: MarchLeg): UnitCounts {
+  const { to, via } = leg;
+  const army = landArmy(state, data, clan, from, leg.units);
   const fromDef = data.provinceById[from];
   if (!data.provinceById[to]) throw new EngineError(`Unknown province ${to}`);
   if (to === from) throw new EngineError('March to a different province');
@@ -108,9 +105,43 @@ export function march(
   } else if (!fromDef?.neighbors.includes(to)) {
     throw new EngineError(`${provinceName(data, to)} isn't adjacent to ${provinceName(data, from)}`);
   }
+  return army;
+}
 
-  for (const t of UNIT_TYPES) if (army[t]) removeUnits(state, from, clan, t, army[t] as number);
-  return arrive(state, data, clan, to, army, from, false);
+/** Would land units arriving here fight? (Anyone else's units are there.) */
+export function marchFights(state: GameState, clan: ClanId, to: string): boolean {
+  return ownersAt(state, to).some((o) => o !== clan);
+}
+
+/**
+ * A March from one province. The army may split: `also` sends more groups to
+ * other destinations. At most one group may start a battle; the peaceful
+ * moves happen first, then the battle.
+ */
+export function march(
+  state: GameState,
+  data: GameData,
+  a: { clan: ClanId; from: string; to: string; units: UnitCounts; via?: string; also?: MarchLeg[] },
+): boolean {
+  const { clan, from } = a;
+  const legs: MarchLeg[] = [{ to: a.to, units: a.units, via: a.via }, ...(a.also ?? [])];
+  const armies = legs.map((leg) => checkLeg(state, data, clan, from, leg));
+  if (new Set(legs.map((l) => l.to)).size < legs.length) throw new EngineError('Each group must go to a different province');
+  const ready = state.provinces[from]?.forces[clan]?.ready;
+  for (const t of UNIT_TYPES) {
+    const n = armies.reduce((k, army) => k + (army[t] ?? 0), 0);
+    if (n > countOf(ready, t)) {
+      throw new EngineError(`${data.clans[clan].name} has ${countOf(ready, t)} ready ${t} in ${provinceName(data, from)}`);
+    }
+  }
+  const fights = legs.map((l) => marchFights(state, clan, l.to));
+  if (fights.filter(Boolean).length > 1) throw new EngineError('Only one of the moves may start a battle');
+
+  for (const army of armies) for (const t of UNIT_TYPES) if (army[t]) removeUnits(state, from, clan, t, army[t] as number);
+  const order = legs.map((_, i) => i).sort((i, j) => Number(fights[i]) - Number(fights[j]));
+  let battle = false;
+  for (const i of order) battle = arrive(state, data, clan, (legs[i] as MarchLeg).to, armies[i] as UnitCounts, from, false) || battle;
+  return battle;
 }
 
 export function seaMarch(

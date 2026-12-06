@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { activeClan, defaultData as data, type Action, type Battle, type GameState, type UnitCounts } from '../engine';
 import { Board, type Highlight } from './Board';
-import { marchTargets, navalTargets, seaMarchTargets, type Target } from './logic';
+import { countUnits, fightsAt, marchGo, marchLegs, marchTargets, navalTargets, seaMarchTargets, unitsLeft, type Target } from './logic';
 import type { Region } from './mask';
 import { HandPanel, MarketPanel } from './Cards';
 import { AttackConfirm, BattleReport, DecisionModal, EndScreen } from './Modals';
@@ -57,7 +57,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (!myTurn || !me || !wizard?.from || wizard.step < 1) return [];
     if (wizard.kind === 'sail') return navalTargets(game, data, me, wizard.from, ships);
     if (wizard.kind === 'seaMarch') return seaMarchTargets(game, data, me, wizard.from, picked);
-    if (wizard.kind === 'march') return marchTargets(game, data, me, wizard.from, picked);
+    if (wizard.kind === 'march') return marchTargets(game, data, me, wizard.from, picked, wizard.legs);
     return [];
   }, [game, myTurn, me, wizard, picked, ships]);
 
@@ -67,9 +67,19 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (ok) setWizard(null);
     return ok;
   };
-  const onTarget = (t: Target) => {
+  /** Plays a move, asking first if it starts a battle. */
+  const go = (t: Target) => {
     if (t.battle) setConfirm(t);
     else act(t.action);
+  };
+  const onTarget = (t: Target) => {
+    // A Move may split the army: while units stay behind, review the plan before marching.
+    if (wizard?.kind === 'march' && wizard.from && me) {
+      const legs = marchLegs(t.action);
+      if (countUnits(unitsLeft(landHere(game, me, wizard.from), legs)) > 0) return setWizard({ ...wizard, step: 3, legs });
+      return go(marchGo(game, t.action));
+    }
+    go(t);
   };
   const start = (kind: Wizard['kind'], from: string) => {
     if (!me) return;
@@ -85,9 +95,10 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (wizard && info && wizard.step === 0) for (const o of info.options) if (data.provinceById[o] || data.seaZoneById[o]) h.set(o, 'option');
     if (wizard?.from) h.set(wizard.from, 'selected');
     if (wizard?.step === 2) for (const t of targets) h.set(t.to, t.battle ? 'attack' : 'move');
+    if (wizard?.kind === 'march' && me) for (const l of wizard.legs ?? []) h.set(l.to, fightsAt(game, me, l.to) ? 'attack' : 'move');
     if (game.battle) h.set(game.battle.location, 'attack');
     return h;
-  }, [wizard, actions, targets, myDecision, game.battle]);
+  }, [wizard, actions, targets, myDecision, game.battle, game, me]);
 
   function onRegionClick(r: Region) {
     if (myDecision?.type === 'retreat' && myDecision.options.includes(r.id)) {
@@ -132,7 +143,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
             <div>The game is over.</div>
           ) : myTurn && me ? (
             <ActionPanel game={game} data={data} me={me} actions={actions} wizard={wizard} setWizard={setWizard}
-              picked={picked} setPicked={setPicked} ships={ships} setShips={setShips} targets={targets} act={act} apply={apply} onTarget={onTarget} />
+              picked={picked} setPicked={setPicked} ships={ships} setShips={setShips} targets={targets} act={act} apply={apply} onTarget={onTarget} go={go} />
           ) : (
             <div className="waiting">
               {myDecision ? 'A decision is waiting for you.' : active ? <>Waiting for <ClanName data={data} clan={active} />…</> : '…'}

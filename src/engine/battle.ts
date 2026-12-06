@@ -138,13 +138,21 @@ export function supportUnits(state: GameState, data: GameData, b: Battle, clan: 
   return refs;
 }
 
-/** Clans that may declare support, and for which sides. Neutral garrisons get no support. */
+/**
+ * Clans that may declare support, and for which sides. The attacker and the
+ * defender may support their own side with their ready units next to the
+ * battle; a third clan may pick either side. Neutral garrisons get no support.
+ */
 export function eligibleSupporters(state: GameState, data: GameData, b: Battle): { clan: ClanId; sides: Side[] }[] {
   const sides: Side[] = b.defender === NEUTRAL ? ['attacker'] : ['attacker', 'defender'];
   return state.order
-    .filter((c) => c !== b.attacker && c !== b.defender)
     .filter((c) => supportUnits(state, data, b, c).length > 0)
-    .map((clan) => ({ clan, sides }));
+    .map((clan) => ({ clan, sides: clan === b.attacker ? ['attacker'] : clan === b.defender ? ['defender'] : sides }) as { clan: ClanId; sides: Side[] });
+}
+
+/** Is this clan supporting its own side (the attacker or the defender)? */
+export function selfSupport(b: Battle, clan: ClanId): boolean {
+  return clan === b.attacker || clan === b.defender;
 }
 
 /** Every unit on one side of the battle (casualty candidates). */
@@ -196,12 +204,12 @@ export function resolveSupport(state: GameState, data: GameData, clan: ClanId, s
   }
   if (!sides.includes(side)) throw new EngineError(`${data.clans[clan].name} can't support the ${side}`);
   const opposed = side === 'attacker' ? b.defender : b.attacker;
-  if (opposed !== NEUTRAL && areAllied(state, clan, opposed)) betray(state, data, clan, 'supported a battle against its ally');
+  if (!selfSupport(b, clan) && opposed !== NEUTRAL && areAllied(state, clan, opposed)) betray(state, data, clan, 'supported a battle against its ally');
   b.supporters.push({ clan, side });
   log(
     state,
     data,
-    `${data.clans[clan].name} supports the ${side} with ${supportUnits(state, data, b, clan)
+    `${data.clans[clan].name} ${selfSupport(b, clan) ? 'supports its own side' : `supports the ${side}`} with ${supportUnits(state, data, b, clan)
       .map((r) => `${r.count} ${r.unit}`)
       .join(', ')}.`,
   );
@@ -261,11 +269,12 @@ export function resolveTactic(state: GameState, data: GameData, clan: ClanId, si
   log(state, data, `${data.clans[clan].name} plays a tactic card face down.`);
 }
 
-/** The enemy supporter with the most units in the battle. */
-function strongestSupporter(state: GameState, data: GameData, b: Battle, side: Side): ClanId | null {
+/** The enemy supporter with the most units in the battle (`others`: not the side's own clan). */
+function strongestSupporter(state: GameState, data: GameData, b: Battle, side: Side, others = false): ClanId | null {
   let best: { clan: ClanId; n: number } | null = null;
   for (const s of b.supporters) {
     if (s.side !== side || b.silenced.includes(s.clan)) continue;
+    if (others && selfSupport(b, s.clan)) continue;
     const n = supportUnits(state, data, b, s.clan).reduce((k, r) => k + r.count, 0);
     if (!best || n > best.n) best = { clan: s.clan, n };
   }
@@ -298,7 +307,7 @@ function reveal(state: GameState, data: GameData, b: Battle): void {
         b.supporters = b.supporters.filter((s) => s.side !== foe);
         for (const s of gone) log(state, data, `${data.clans[s.clan].name}'s support is cancelled.`);
       } else if (e.type === 'flipSupporter') {
-        const turn = strongestSupporter(state, data, b, foe);
+        const turn = strongestSupporter(state, data, b, foe, true);
         const entry = b.supporters.find((s) => s.clan === turn);
         if (turn && entry) {
           entry.side = side;

@@ -12,10 +12,11 @@ import {
   type ClanId,
   type GameData,
   type GameState,
+  type MarchLeg,
   type UnitCounts,
 } from '../engine';
 import { AgendaModal, CardView } from './Cards';
-import { countUnits, placeName, type Target } from './logic';
+import { countUnits, fightsAt, marchAction, marchGo, placeName, unitsLeft, type Target } from './logic';
 import { ClanName, MusterPanel, SellRice, UnitPicker } from './Panels';
 import { UnitList } from './UnitIcon';
 import { landHere, shipsIn, type ActionInfo, type ActionKind } from './turn';
@@ -25,6 +26,8 @@ export interface Wizard {
   kind: ActionKind;
   from: string | null;
   step: number;
+  /** Move only: groups already planned in this March (step 3 reviews them). */
+  legs?: MarchLeg[];
 }
 
 /** Actions played on the map (start → units → destination). */
@@ -47,6 +50,8 @@ interface Props {
   /** Plays a free action. */
   apply: (a: Action) => boolean;
   onTarget: (t: Target) => void;
+  /** Plays a finished move (asking first if it starts a battle). */
+  go: (t: Target) => void;
 }
 
 export function ActionPanel(p: Props) {
@@ -97,13 +102,21 @@ function FreeActions({ game, data, me, apply }: { game: GameState; data: GameDat
 function Steps(p: Props & { wizard: Wizard; info: ActionInfo }) {
   const { data, wizard, info, setWizard } = p;
   const step = wizard.step;
+  const legs = wizard.legs ?? [];
   const back = () => {
     if (step === 0) setWizard(null);
-    else setWizard({ ...wizard, step: step - 1, from: step - 1 === 0 ? null : wizard.from });
+    else if (step === 3) {
+      // Undo the last group: choose its destination again.
+      const last = legs[legs.length - 1] as MarchLeg;
+      p.setPicked(last.units);
+      setWizard({ ...wizard, step: 2, legs: legs.slice(0, -1) });
+    } else if (step === 1 && legs.length) setWizard({ ...wizard, step: 3 });
+    else setWizard({ ...wizard, step: step - 1, from: step - 1 === 0 ? null : wizard.from, legs: step - 1 === 0 ? undefined : wizard.legs });
   };
   const choice = (i: number): ReactNode => {
     if (i === 0 && wizard.from) return placeName(data, wizard.from);
-    if (i === 1 && step > 1) return <UnitList data={data} units={wizard.kind === 'sail' ? { ship: p.ships } : p.picked} />;
+    if (i === 1 && step === 2) return <UnitList data={data} units={wizard.kind === 'sail' ? { ship: p.ships } : p.picked} />;
+    if (i === 2 && legs.length) return `${legs.length} group${legs.length > 1 ? 's' : ''} planned`;
     return null;
   };
   return (
@@ -132,7 +145,7 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
   const pick = (from: string) => {
     if (wizard.kind === 'sail') p.setShips(shipsIn(game, me, from));
     else if (wizard.kind !== 'muster' && wizard.kind !== 'fortify') p.setPicked(landHere(game, me, from));
-    setWizard({ ...wizard, from, step: 1 });
+    setWizard({ ...wizard, from, step: 1, legs: undefined });
   };
 
   // Map actions and castle actions start by choosing a place.
@@ -158,14 +171,18 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
     case 'seaMarch':
     case 'sail': {
       const sail = wizard.kind === 'sail';
+      const legs = wizard.legs ?? [];
+      const here = unitsLeft(landHere(game, me, from), legs);
+      if (wizard.kind === 'march' && wizard.step === 3) return <MarchReview {...p} from={from} legs={legs} left={here} />;
       if (wizard.step === 1) {
         const chosen = sail ? p.ships : countUnits(p.picked);
         return (
           <>
-            <p className="prompt">How many {sail ? 'ships' : 'units'} go from {placeName(data, from)}?</p>
+            {legs.length > 0 && <Planned data={data} game={game} me={me} legs={legs} />}
+            <p className="prompt">How many {sail ? 'ships' : 'units'} {legs.length ? 'go in the next group' : 'go'} from {placeName(data, from)}?</p>
             {sail
               ? <UnitPicker data={data} max={{ ship: shipsIn(game, me, from) }} value={{ ship: p.ships }} onChange={(v) => p.setShips(v.ship ?? 0)} game={game} clan={me} />
-              : <UnitPicker data={data} max={landHere(game, me, from)} value={p.picked} onChange={p.setPicked} game={game} clan={me} />}
+              : <UnitPicker data={data} max={here} value={p.picked} onChange={p.setPicked} game={game} clan={me} />}
             {chosen > 0 && p.targets.length === 0 && <p className="warn small">These {sail ? 'ships' : 'units'} have nowhere to go{wizard.kind === 'seaMarch' ? ' by sea' : ''}.</p>}
             <button className="primary" disabled={chosen === 0 || p.targets.length === 0} onClick={() => setWizard({ ...wizard, step: 2 })}>
               Next: choose {wizard.kind === 'seaMarch' ? 'where to land' : 'the destination'} →
@@ -175,6 +192,7 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
       }
       return (
         <>
+          {legs.length > 0 && <Planned data={data} game={game} me={me} legs={legs} />}
           <p className="prompt">Click a highlighted {sail ? 'sea zone' : 'province'}: <span className="hl-move">white</span> to move, <span className="hl-attack">red</span> to attack. Or choose here:</p>
           <div className="choice-list">
             {p.targets.map((t) => (
@@ -183,6 +201,9 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
               </button>
             ))}
           </div>
+          {wizard.kind === 'march' && !legs.length && countUnits(unitsLeft(landHere(game, me, from), [{ to: '', units: p.picked }])) > 0 && (
+            <p className="small muted">The rest stay in {placeName(data, from)} for now: you can send them elsewhere next (only one group may attack).</p>
+          )}
         </>
       );
     }
@@ -246,4 +267,41 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
         </>
       );
   }
+}
+
+/** The groups planned so far in a Move. */
+function Planned({ game, data, me, legs }: { game: GameState; data: GameData; me: ClanId; legs: MarchLeg[] }) {
+  return (
+    <ul className="planned">
+      {legs.map((l) => (
+        <li key={l.to} className={fightsAt(game, me, l.to) ? 'attack' : ''}>
+          {fightsAt(game, me, l.to) ? '⚔ ' : '→ '}<UnitList data={data} units={l.units} size={13} /> to {placeName(data, l.to)}{l.via ? ` (via ${placeName(data, l.via)})` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Step 3 of a Move: send another group from the same province, or march. */
+function MarchReview(p: Props & { from: string; legs: MarchLeg[]; left: UnitCounts }) {
+  const { game, data, me, from, legs, left, setWizard } = p;
+  const wizard = p.wizard as Wizard;
+  const action = marchAction(me, from, legs);
+  const plan = marchGo(game, action);
+  const more = () => {
+    p.setPicked(left);
+    setWizard({ ...wizard, step: 1 });
+  };
+  return (
+    <>
+      <p className="prompt">Planned moves from {placeName(data, from)}:</p>
+      <Planned data={data} game={game} me={me} legs={legs} />
+      <p className="small">Staying in {placeName(data, from)}: <UnitList data={data} units={left} /></p>
+      <div className="buttons">
+        <button className={`primary ${plan.battle ? 'attack' : ''}`} onClick={() => p.go(plan)}>{plan.battle ? '⚔ March and attack' : 'March'}</button>
+        <button disabled={countUnits(left) === 0} onClick={more}>+ Send another group</button>
+      </div>
+      <p className="small muted">All the groups move as one action{plan.battle ? '; the battle comes after the other moves' : ''}. Only one group may attack.</p>
+    </>
+  );
 }

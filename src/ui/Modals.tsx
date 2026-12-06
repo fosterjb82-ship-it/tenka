@@ -22,7 +22,7 @@ import {
   type Side,
 } from '../engine';
 import { AllianceExitModal, AllianceOfferModal, DraftModal, KeepCardModal, TacticModal } from './Cards';
-import { countUnits, placeName, rgb, type Target } from './logic';
+import { countUnits, marchLegs, placeName, rgb, type Target } from './logic';
 import { UnitIcon, UnitList } from './UnitIcon';
 import { ClanName } from './Panels';
 
@@ -100,7 +100,9 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
 
 export function AttackConfirm({ game, data, target, onConfirm, onCancel }: { game: GameState; data: GameData; target: Target; onConfirm: () => void; onCancel: () => void }) {
   const a = target.action;
-  const army = a.type === 'navalMove' ? { ship: a.ships } : 'units' in a ? a.units : {};
+  const legs = marchLegs(a);
+  const others = legs.filter((l) => l.to !== target.to);
+  const army = a.type === 'navalMove' ? { ship: a.ships } : legs.length ? legs.find((l) => l.to === target.to)?.units ?? {} : 'units' in a ? a.units : {};
   const clan = a.clan;
   const est = useMemo(() => estimateBattle(game, data, { attacker: clan, location: target.to, army }), [game, data, clan, target.to, army]);
   const forces = (game.provinces[target.to] ?? game.seaZones[target.to])?.forces ?? {};
@@ -109,6 +111,7 @@ export function AttackConfirm({ game, data, target, onConfirm, onCancel }: { gam
   return (
     <Modal title={`Attack ${placeName(data, target.to)}?`} onClose={onCancel}>
       <p>You attack with <UnitList data={data} units={army} />{a.type === 'seaMarch' ? ` by sea via ${a.path.join(', ')}` : ''}.</p>
+      {others.length > 0 && <p className="small">First, the other groups move: {others.map((l, i) => <span key={l.to}>{i ? '; ' : ''}<UnitList data={data} units={l.units} size={13} /> to {placeName(data, l.to)}</span>)}.</p>}
       {(Object.entries(forces) as [Owner, NonNullable<(typeof forces)[Owner]>][]).map(([o, f]) => (
         <p key={o}>Defending: {ownerLabel(data, o)} with <UnitList data={data} units={f.ready} />{countUnits(f.routed) ? <>, routed <UnitList data={data} units={f.routed} /></> : ''}</p>
       ))}
@@ -117,7 +120,7 @@ export function AttackConfirm({ game, data, target, onConfirm, onCancel }: { gam
         <div className="odds-bar"><div style={{ width: `${pct}%` }} /></div>
         <strong>{pct}% to win</strong>
         <span className="small muted">
-          {' '}from {est.samples} simulated battles, before any support · expect to lose ~{est.attackerLosses.toFixed(1)}, inflict ~{est.defenderLosses.toFixed(1)}
+          {' '}from {est.samples} simulated battles, before any support (yours or others') · expect to lose ~{est.attackerLosses.toFixed(1)}, inflict ~{est.defenderLosses.toFixed(1)}
         </span>
       </div>
       {betrayal && <p className="warn">This attacks your ally: the alliance breaks, turmoil +2.</p>}
@@ -180,17 +183,18 @@ export function DecisionModal({ game, data, decision, apply }: { game: GameState
 function SupportModal({ game, data, decision, apply }: { game: GameState; data: GameData; decision: Extract<Decision, { type: 'support' }>; apply: (a: Action) => boolean }) {
   const b = game.battle as Battle;
   const mine = supportUnits(game, data, b, decision.clan);
+  const own = decision.clan === b.attacker || decision.clan === b.defender;
   return (
-    <Modal title={`Support the battle at ${placeName(data, b.location)}?`}>
+    <Modal title={own ? `Bring in your neighbouring units at ${placeName(data, b.location)}?` : `Support the battle at ${placeName(data, b.location)}?`}>
       <BattleSummary game={game} data={data} b={b} />
       <p>You could add {mine.map((r) => `${r.count} ${data.units[r.unit].name.toLowerCase()} (${placeName(data, r.location)})`).join(', ')}. They roll with that side, can be chosen as casualties, and are routed if it loses.</p>
       <div className="buttons">
         {decision.sides.map((s) => (
           <button key={s} className="primary" onClick={() => apply({ type: 'support', clan: decision.clan, side: s })}>
-            Support the {s} ({s === 'attacker' ? data.clans[b.attacker].name : b.defender === NEUTRAL ? 'neutral' : data.clans[b.defender].name})
+            {own ? 'Support your own side' : `Support the ${s}`} ({s === 'attacker' ? data.clans[b.attacker].name : b.defender === NEUTRAL ? 'neutral' : data.clans[b.defender].name})
           </button>
         ))}
-        <button onClick={() => apply({ type: 'support', clan: decision.clan, side: null })}>Stay out</button>
+        <button onClick={() => apply({ type: 'support', clan: decision.clan, side: null })}>{own ? 'No support' : 'Stay out'}</button>
       </div>
     </Modal>
   );

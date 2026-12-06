@@ -68,8 +68,8 @@ export function turnActions(s: GameState, data: GameData, clan: ClanId): ActionI
   const mapSteps = (what: string, to: string) => [`Choose where to start (${what})`, 'Choose how many units', `Choose ${to}`];
   return [
     {
-      kind: 'march', label: 'Move', help: 'March land units to a neighbouring province. Entering an enemy province starts a battle.',
-      steps: mapSteps('a province with your units', 'the destination'), options: march,
+      kind: 'march', label: 'Move', help: 'March land units to neighbouring provinces; an army may split up. Entering an enemy province starts a battle (one per move).',
+      steps: [...mapSteps('a province with your units', 'the destination'), 'Send another group, or march'], options: march,
       blocked: march.length ? null : withUnits.length ? 'None of your armies has anywhere to go' : 'You have no ready land units',
     },
     {
