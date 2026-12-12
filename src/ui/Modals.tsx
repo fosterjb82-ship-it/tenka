@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   clanState,
   controlledCastles,
@@ -26,11 +26,27 @@ import { countUnits, marchLegs, placeName, rgb, type Target } from './logic';
 import { UnitIcon, UnitList } from './UnitIcon';
 import { ClanName } from './Panels';
 
+/**
+ * A dialog. "View map" shrinks it to a bar at the bottom of the screen so the
+ * map can be looked at, zoomed and panned; the bar brings it back.
+ */
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose?: () => void }) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden) {
+    return (
+      <div className="modal-min" role="dialog" aria-label={title}>
+        <span className="modal-min-title">{title}</span>
+        <button className="primary" onClick={() => setHidden(false)}>Show again ▲</button>
+      </div>
+    );
+  }
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
-        <h2>{title}</h2>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button className="link view-map" onClick={() => setHidden(true)} title="Hide this dialog to look at the map (zoom and pan work)">🗺 View map</button>
+        </div>
         {children}
       </div>
     </div>
@@ -298,12 +314,22 @@ function DisbandModal({ game, data, decision, apply, auto }: { game: GameState; 
   );
 }
 
+/** The result of a battle you took part in: a card in the corner that doesn't stop play (closes itself after a while). */
 export function BattleReport({ game, data, b, onClose }: { game: GameState; data: GameData; b: Battle; onClose: () => void }) {
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    if (hover) return;
+    const t = setTimeout(onClose, 15000);
+    return () => clearTimeout(t);
+  }, [hover, onClose, b.id]);
   return (
-    <Modal title={`Battle of ${placeName(data, b.location)}`} onClose={onClose}>
+    <div className="battle-toast" role="status" aria-label={`Battle of ${placeName(data, b.location)}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <div className="toast-head">
+        <strong>Battle of {placeName(data, b.location)}</strong>
+        <button className="link" onClick={onClose} aria-label="Close">✕</button>
+      </div>
       <BattleSummary game={game} data={data} b={b} />
-      <div className="buttons"><button className="primary" onClick={onClose}>Continue</button></div>
-    </Modal>
+    </div>
   );
 }
 

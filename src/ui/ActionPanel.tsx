@@ -19,6 +19,7 @@ import { AgendaModal, CardView } from './Cards';
 import { countUnits, fightsAt, marchAction, marchGo, placeName, unitsLeft, type Target } from './logic';
 import { ClanName, MusterPanel, SellRice, UnitPicker } from './Panels';
 import { UnitList } from './UnitIcon';
+import { ActionArt } from './art';
 import { landHere, shipsIn, type ActionInfo, type ActionKind } from './turn';
 
 /** An action in progress. step 0 = choose where to start. */
@@ -68,13 +69,14 @@ export function ActionPanel(p: Props) {
             {actions.map((a) => (
               <button key={a.kind} className={`action-tile ${a.blocked ? '' : 'ready'}`} disabled={!!a.blocked} title={a.blocked ?? a.help}
                 onClick={() => p.setWizard({ kind: a.kind, from: null, step: 0 })}>
+                <ActionArt kind={a.kind} className="tile-art" />
                 <strong>{a.label}</strong>
                 <span className="small">{a.blocked ?? a.help}</span>
               </button>
             ))}
           </div>
           <FreeActions game={game} data={data} me={me} apply={p.apply} />
-          <p className="small muted tip">Shortcut: click your army on the map to move it, or your castle to muster.</p>
+          <p className="small muted tip">Tip: click any province or sea for its tile; where your army or castle is, the tile has buttons to move or muster from there.</p>
         </>
       )}
     </div>
@@ -123,6 +125,7 @@ function Steps(p: Props & { wizard: Wizard; info: ActionInfo }) {
     <div className="wizard">
       <div className="wizard-head">
         <button onClick={back}>← Back</button>
+        <ActionArt kind={wizard.kind} className="wizard-art" />
         <strong>{info.label}</strong>
         <button className="link" onClick={() => setWizard(null)}>Cancel</button>
       </div>

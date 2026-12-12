@@ -123,7 +123,7 @@ export function eraStartStep(state: GameState, data: GameData): void {
     c.beatLeader = false;
     c.envoyReady = false;
   }
-  log(state, data, `Era ${state.era} begins. Turmoil resets to 0 and the market is cleared.`);
+  log(state, data, `Era ${state.era} begins. Turmoil resets to 0 and the market is cleared.`, { kind: 'era', era: state.era });
   state.step = state.options.cards ? 'draft' : 'seasonStart';
 }
 
@@ -181,7 +181,7 @@ export function develop(state: GameState, data: GameData, clan: ClanId, card: st
   for (const e of def.effects ?? []) {
     if (e.type === 'unlockUnit' && e.unit && !c.unlocked.includes(e.unit)) c.unlocked.push(e.unit);
   }
-  log(state, data, `${data.clans[clan].name} develops ${def.name} for ${cost} money: ${def.text}`);
+  log(state, data, `${data.clans[clan].name} develops ${def.name} for ${cost} money: ${def.text}`, { kind: 'develop', clan, card });
 }
 
 // ---- Agendas ---------------------------------------------------------------
@@ -285,7 +285,7 @@ export function playAgenda(state: GameState, data: GameData, clan: ClanId, card:
   }
 
   takeFromHand(state, data, clan, card);
-  log(state, data, `${data.clans[clan].name} reveals ${def.name}: ${def.text}`);
+  log(state, data, `${data.clans[clan].name} reveals ${def.name}: ${def.text}`, { kind: 'agenda', clan, card });
   if (cond?.type === 'giveRice' && choice.target) {
     const amount = cond.amount ?? 0;
     c.rice -= amount;

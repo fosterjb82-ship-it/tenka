@@ -576,7 +576,7 @@ function destroy(state: GameState, data: GameData, b: Battle, r: BattleUnitRef):
 
 function killDaimyo(state: GameState, data: GameData, clan: ClanId): void {
   clanState(state, clan).daimyoAwaitingReturn = true;
-  log(state, data, `${data.clans[clan].name}'s daimyo is killed! He returns next Spring.`);
+  log(state, data, `${data.clans[clan].name}'s daimyo is killed! He returns next Spring.`, { kind: 'daimyoKilled', clan });
   addTurmoil(state, data, data.rules.turmoil.daimyoKilled, 'a daimyo was killed');
 }
 
@@ -634,6 +634,7 @@ function rout(state: GameState, data: GameData, b: Battle): void {
     `${o.winner === 'attacker' ? data.clans[b.attacker].name : ownerName(data, b.defender)} wins the battle${
       o.score.attacker === o.score.defender ? ' (ties go to the defender)' : ''
     }.`,
+    { kind: 'battle', place: b.location, attacker: b.attacker, defender: b.defender, winner: o.winner === 'attacker' ? b.attacker : b.defender },
   );
   for (const s of b.supporters) if (s.side === loser) routInPlace(state, data, b, s.clan);
 

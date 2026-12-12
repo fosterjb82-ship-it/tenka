@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { aiAction } from '../ai/ai';
-import { activeClan, applyAction, defaultData as data, EngineError, type Action, type ClanId, type GameState } from '../engine';
+import { activeClan, applyAction, defaultData as data, EngineError, type Action, type Battle, type ClanId, type GameState } from '../engine';
 
 const SAVE_KEY = 'tenka.save.v1';
 
@@ -52,6 +52,7 @@ export function humanClan(game: GameState): ClanId | null {
 }
 
 const QUICK = new Set(['draftPick', 'tactic', 'keepCard', 'allianceExit']);
+const MAP_MOVES = new Set<Action['type']>(['march', 'seaMarch', 'navalMove', 'muster', 'fortify']);
 /** AI answers that don't need to be watched. */
 function isQuick(s: GameState): boolean {
   return QUICK.has(s.pending[0]?.type ?? '');
@@ -64,10 +65,21 @@ export function useGame(initial: GameState) {
   const [paused, setPaused] = useState(false);
   const gameRef = useRef(game);
   gameRef.current = game;
+  /** The last move an AI clan made on the map (for watching its turns). */
+  const [lastMove, setLastMove] = useState<{ clan: ClanId; action: Action } | null>(null);
+  /** The last finished battle the human took part in (AI battles that follow at once don't hide it). */
+  const [myBattle, setMyBattle] = useState<Battle | null>(null);
+  const noteBattle = (prev: GameState, next: GameState) => {
+    const b = next.lastBattle;
+    if (!b || b === prev.lastBattle || b.id === prev.lastBattle?.id) return;
+    const me = humanClan(next);
+    if (me && (b.attacker === me || b.defender === me || b.supporters.some((x) => x.clan === me))) setMyBattle(b);
+  };
 
   const apply = useCallback((action: Action) => {
     try {
       const next = applyAction(gameRef.current, action, data);
+      noteBattle(gameRef.current, next);
       gameRef.current = next;
       setGame(next);
       setError(null);
@@ -95,7 +107,11 @@ export function useGame(initial: GameState) {
         const c = activeClan(s);
         if (s.step === 'gameOver' || !c || s.clans[c]?.controller !== 'ai') break;
         if (!isQuick(s)) moves++;
-        s = applyAction(s, aiAction(s, data), data);
+        const a = aiAction(s, data);
+        const before = s;
+        s = applyAction(s, a, data);
+        noteBattle(before, s);
+        if (MAP_MOVES.has(a.type)) setLastMove({ clan: c, action: a });
         if (aiDelay > 0 && moves > 0 && !isQuick(s)) break;
       }
       gameRef.current = s;
@@ -112,5 +128,5 @@ export function useGame(initial: GameState) {
     }
   }, [game]);
 
-  return { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load: setGame };
+  return { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load: setGame, lastMove, myBattle };
 }

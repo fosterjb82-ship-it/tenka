@@ -9,13 +9,21 @@ import { loadMask, paintOverlay, regionAt, regionCode, type Region, type RegionM
 import { LegendDetail, ProvinceDetail, StackDetail } from './Details';
 import { hoverDetail } from './Hover';
 
-export type Highlight = 'selected' | 'move' | 'attack' | 'option';
+export type Highlight = 'selected' | 'move' | 'attack' | 'option' | 'watch';
+
+/** An arrow drawn on the map from one place to another (another clan's move). */
+export interface MapArrow {
+  from: string;
+  to: string;
+  color: string;
+}
 
 const HIGHLIGHT_RGBA: Record<Highlight, [number, number, number, number]> = {
   selected: [255, 214, 92, 150],
   move: [255, 255, 255, 130],
   attack: [230, 60, 50, 150],
   option: [120, 200, 255, 140],
+  watch: [255, 170, 60, 140],
 };
 
 const NEUTRAL_COLOR: [number, number, number] = [120, 112, 96];
@@ -25,6 +33,7 @@ interface Props {
   data: GameData;
   highlights: Map<string, Highlight>;
   onRegionClick: (r: Region) => void;
+  arrows?: MapArrow[];
 }
 
 const MIN_ZOOM = 1;
@@ -49,7 +58,7 @@ export function zoomAt(v: View, factor: number, cx: number, cy: number, w: numbe
   return clampView({ s, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }, w, h);
 }
 
-export function Board({ game, data, highlights, onRegionClick }: Props) {
+export function Board({ game, data, highlights, onRegionClick, arrows = [] }: Props) {
   const { board } = data.map;
   const [mask, setMask] = useState<RegionMask | null>(null);
   const [hover, setHover] = useState<{ region: Region; x: number; y: number } | null>(null);
@@ -263,6 +272,7 @@ export function Board({ game, data, highlights, onRegionClick }: Props) {
           {data.map.seaZones.map((z) => (
             <Stacks key={z.id} game={game} data={data} location={z.id} x={z.anchor[0]} y={z.anchor[1]} fortify={0} />
           ))}
+          {arrows.map((a, i) => <Arrow key={`${a.from}-${a.to}-${i}`} data={data} arrow={a} />)}
           {game.battle && <BattleMarker data={data} location={game.battle.location} />}
         </svg>
       </div>
@@ -343,6 +353,40 @@ function Stacks({ game, data, location, x, y, fortify }: { game: GameState; data
           </g>
         );
       })}
+    </g>
+  );
+}
+
+function anchorOf(data: GameData, id: string): [number, number] | null {
+  const p = data.provinceById[id];
+  if (p) return [p.anchor[0], p.anchor[1]];
+  const z = data.seaZoneById[id];
+  return z ? [z.anchor[0], z.anchor[1]] : null;
+}
+
+/** A curved arrow between two places, in the moving clan's colour. */
+function Arrow({ data, arrow }: { data: GameData; arrow: MapArrow }) {
+  const a = anchorOf(data, arrow.from);
+  const b = anchorOf(data, arrow.to);
+  if (!a || !b) return null;
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const len = Math.hypot(dx, dy) || 1;
+  // Stop short of the anchors so the unit chips stay readable; bow the line a little.
+  const [ux, uy] = [dx / len, dy / len];
+  const start = [a[0] + ux * 24, a[1] + uy * 24];
+  const end = [b[0] - ux * 30, b[1] - uy * 30];
+  const mid = [(start[0]! + end[0]!) / 2 - uy * len * 0.18, (start[1]! + end[1]!) / 2 + ux * len * 0.18];
+  const d = `M${start[0]} ${start[1]} Q${mid[0]} ${mid[1]} ${end[0]} ${end[1]}`;
+  // Arrowhead along the curve's end tangent.
+  const [tx, ty] = [end[0]! - mid[0]!, end[1]! - mid[1]!];
+  const tl = Math.hypot(tx, ty) || 1;
+  const [hx, hy] = [tx / tl, ty / tl];
+  const head = `M${end[0]! + hx * 16} ${end[1]! + hy * 16} L${end[0]! - hy * 11} ${end[1]! + hx * 11} L${end[0]! + hy * 11} ${end[1]! - hx * 11} Z`;
+  return (
+    <g className="move-arrow" pointerEvents="none">
+      <path d={d} fill="none" stroke="#fff" strokeWidth={11} strokeLinecap="round" opacity={0.9} />
+      <path d={d} fill="none" stroke={arrow.color} strokeWidth={6} strokeLinecap="round" className="arrow-line" />
+      <path d={head} fill={arrow.color} stroke="#fff" strokeWidth={2.5} />
     </g>
   );
 }

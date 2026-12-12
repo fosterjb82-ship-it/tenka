@@ -1,10 +1,10 @@
 import type { GameData } from './data';
 import { addUnits, countOf, forceOf, removeUnits, totalCount } from './forces';
 import { currentSeason, upgradeEffects } from './queries';
-import { EngineError, NEUTRAL, UNIT_TYPES, type ClanId, type GameState, type Owner, type UnitType } from './types';
+import { EngineError, NEUTRAL, UNIT_TYPES, type ClanId, type GameState, type LogNote, type Owner, type UnitType } from './types';
 
-export function log(state: GameState, data: GameData, text: string): void {
-  state.log.push({ year: state.year, season: currentSeason(state, data), era: state.era, text });
+export function log(state: GameState, data: GameData, text: string, note?: LogNote): void {
+  state.log.push({ year: state.year, season: currentSeason(state, data), era: state.era, text, ...(note ? { note } : {}) });
 }
 
 /** Change turmoil, clamped to 0..max. Reaching max ends the era when the season ends. */
@@ -33,7 +33,7 @@ export function setController(state: GameState, data: GameData, province: string
   const before = prov.controller;
   prov.controller = owner;
   const who = owner && owner !== NEUTRAL ? data.clans[owner].name : 'nobody';
-  log(state, data, `${who} takes control of ${def.name}.`);
+  log(state, data, `${who} takes control of ${def.name}.`, { kind: 'capture', clan: owner, from: before, place: province, castle: !!def.castle });
   const t = data.rules.turmoil;
   if (def.castle && before !== null && (before !== NEUTRAL || t.neutralCastleCounts)) {
     addTurmoil(state, data, province === data.rules.game.kyoto ? t.kyotoChange : t.castleChange, `${def.name} changed hands`);
@@ -65,7 +65,7 @@ export function betray(state: GameState, data: GameData, betrayer: ClanId, reaso
     other.allianceSeasons = 0;
   }
   c.allianceBarredUntilEra = state.era + 1;
-  log(state, data, `${data.clans[betrayer].name} betrays ${data.clans[ally].name} (${reason}). The alliance is broken.`);
+  log(state, data, `${data.clans[betrayer].name} betrays ${data.clans[ally].name} (${reason}). The alliance is broken.`, { kind: 'betrayal', clan: betrayer, other: ally });
   addTurmoil(state, data, data.rules.turmoil.betrayal, 'betrayal');
 }
 

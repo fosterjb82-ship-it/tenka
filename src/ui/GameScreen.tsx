@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { activeClan, defaultData as data, type Action, type Battle, type GameState, type UnitCounts } from '../engine';
-import { Board, type Highlight } from './Board';
-import { countUnits, fightsAt, marchGo, marchLegs, marchTargets, navalTargets, seaMarchTargets, unitsLeft, type Target } from './logic';
+import { Board, type Highlight, type MapArrow } from './Board';
+import { reportSince } from './chronicle';
+import { SinceReport, TurnBanner } from './Report';
+import { PlaceTile } from './PlaceTile';
+import { countUnits, fightsAt, marchGo, marchLegs, rgb, marchTargets, navalTargets, seaMarchTargets, unitsLeft, type Target } from './logic';
 import type { Region } from './mask';
 import { HandPanel, MarketPanel } from './Cards';
 import { AttackConfirm, BattleReport, DecisionModal, EndScreen } from './Modals';
@@ -11,8 +14,14 @@ import { landHere, shipsIn, turnActions } from './turn';
 import { AudioControls, useGameAudio } from './audio/AudioControls';
 import { download, humanClan, parseSave, serializeSave, useGame } from './useGame';
 
+const WATCH_KEY = 'tenka.watch';
+const WATCH_DELAY = 900;
+function readWatch(): boolean {
+  try { return localStorage.getItem(WATCH_KEY) !== 'off'; } catch { return true; }
+}
+
 export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: () => void }) {
-  const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load } = useGame(initial);
+  const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load, lastMove, myBattle } = useGame(initial);
   const me = humanClan(game);
   const active = activeClan(game);
   const myDecision = game.pending[0] && game.pending[0].clan === me ? game.pending[0] : null;
@@ -25,14 +34,48 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
   const [report, setReport] = useState<Battle | null>(null);
   const [seenBattle, setSeenBattle] = useState(game.lastBattle?.id ?? 0);
   useGameAudio(game, me, !!confirm?.battle);
+  const closeReport = useCallback(() => setReport(null), []);
+
+  // Watching other players: their turns play slowly with each move drawn on the map.
+  // Off: they play instantly and the report below sums up what happened.
+  const [watch, setWatchState] = useState(() => readWatch());
+  const setWatch = (on: boolean) => {
+    setWatchState(on);
+    setAiDelay(on ? WATCH_DELAY : 0);
+    try { localStorage.setItem(WATCH_KEY, on ? 'on' : 'off'); } catch { /* storage unavailable */ }
+  };
+  useEffect(() => setAiDelay(readWatch() ? WATCH_DELAY : 0), [setAiDelay]);
+
+  // The report covers everything since your last turn ended.
+  const [reportFrom, setReportFrom] = useState(game.log.length);
+  const wasMyTurn = useRef(myTurn);
+  useEffect(() => {
+    if (wasMyTurn.current && !myTurn) setReportFrom(game.log.length);
+    wasMyTurn.current = myTurn;
+  }, [myTurn, game.log.length]);
+  const sinceItems = useMemo(() => (myTurn ? reportSince(game, data, reportFrom, me) : []), [myTurn, game, reportFrom, me]);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [tile, setTile] = useState<string | null>(null);
+  const closeTile = useCallback(() => setTile(null), []);
+  useEffect(() => { if (wizard) setTile(null); }, [wizard]);
+
+  // The last move another clan made, drawn as an arrow while watching.
+  const arrows: MapArrow[] = useMemo(() => {
+    if (!watch || !lastMove || lastMove.clan === me || wizard) return [];
+    const a = lastMove.action;
+    const color = rgb(data.clans[lastMove.clan].color);
+    if (a.type === 'march') return marchLegs(a).map((l) => ({ from: a.from, to: l.to, color }));
+    if (a.type === 'seaMarch' || a.type === 'navalMove') return [{ from: a.from, to: a.to, color }];
+    return [];
+  }, [watch, lastMove, me, wizard]);
 
   // Show a report for each finished battle the human took part in.
   useEffect(() => {
-    const b = game.lastBattle;
-    if (!b || b.id <= seenBattle) return;
-    setSeenBattle(b.id);
-    if (me && (b.attacker === me || b.defender === me || b.supporters.some((s) => s.clan === me))) setReport(b);
-  }, [game.lastBattle, seenBattle, me]);
+    if (myBattle && myBattle.id > seenBattle) {
+      setSeenBattle(myBattle.id);
+      setReport(myBattle);
+    }
+  }, [myBattle, seenBattle]);
 
   // What you can do this turn (recomputed when the game changes).
   const actions = useMemo(() => (myTurn && me ? turnActions(game, data, me) : []), [game, myTurn, me]);
@@ -96,9 +139,16 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (wizard?.from) h.set(wizard.from, 'selected');
     if (wizard?.step === 2) for (const t of targets) h.set(t.to, t.battle ? 'attack' : 'move');
     if (wizard?.kind === 'march' && me) for (const l of wizard.legs ?? []) h.set(l.to, fightsAt(game, me, l.to) ? 'attack' : 'move');
+    if (watch && lastMove && lastMove.clan !== me && !wizard) {
+      const a = lastMove.action;
+      if (a.type === 'muster' || a.type === 'fortify') h.set(a.province, 'watch');
+      else if ('from' in a && !h.has(a.from)) h.set(a.from, 'watch');
+    }
+    if (focus) h.set(focus, 'watch');
+    if (tile && !wizard) h.set(tile, 'selected');
     if (game.battle) h.set(game.battle.location, 'attack');
     return h;
-  }, [wizard, actions, targets, myDecision, game.battle, game, me]);
+  }, [wizard, actions, targets, myDecision, game.battle, game, me, watch, lastMove, focus, tile]);
 
   function onRegionClick(r: Region) {
     if (myDecision?.type === 'retreat' && myDecision.options.includes(r.id)) {
@@ -118,21 +168,27 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
       return start(wizard.kind, r.id);
     }
     if (wizard) return;
-    // Shortcuts with no action chosen: your army → Move (or Sea March), your ships → Sail, your castle → Muster.
-    const can = (k: Wizard['kind']) => actions.find((a) => a.kind === k)?.options.includes(r.id);
-    if (can('march')) start('march', r.id);
-    else if (can('seaMarch')) start('seaMarch', r.id);
-    else if (can('sail')) start('sail', r.id);
-    else if (can('muster')) setWizard({ kind: 'muster', from: r.id, step: 1 });
+    // No action under way: show the place's tile (with the actions that start there).
+    setTile(r.id);
   }
+
+  /** Starts an action at a place, from its tile. */
+  const startAt = (kind: Wizard['kind'], place: string) => {
+    setTile(null);
+    if (kind === 'muster' || kind === 'fortify') setWizard({ kind, from: place, step: 1 });
+    else start(kind, place);
+  };
 
   const exportLog = () =>
     download(`tenka-log-seed${game.seed}.txt`, game.log.map((l) => `Y${l.year} ${l.season} (Era ${l.era}): ${l.text}`).join('\n'), 'text/plain');
 
   return (
+    <div className="game-wrap">
+    <TurnBanner game={game} data={data} me={me} watch={watch} setWatch={setWatch} />
     <div className="game">
       <div className="board-col">
-        <Board game={game} data={data} highlights={highlights} onRegionClick={onRegionClick} />
+        <Board game={game} data={data} highlights={highlights} onRegionClick={onRegionClick} arrows={arrows} />
+        {tile && <PlaceTile game={game} data={data} id={tile} actions={actions} onStart={startAt} onClose={closeTile} />}
       </div>
       <div className="side-col">
         <TopBar game={game} data={data} />
@@ -142,8 +198,11 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
           {game.step === 'gameOver' ? (
             <div>The game is over.</div>
           ) : myTurn && me ? (
+            <>
+            {!wizard && <SinceReport data={data} items={sinceItems} onFocus={setFocus} />}
             <ActionPanel game={game} data={data} me={me} actions={actions} wizard={wizard} setWizard={setWizard}
               picked={picked} setPicked={setPicked} ships={ships} setShips={setShips} targets={targets} act={act} apply={apply} onTarget={onTarget} go={go} />
+            </>
           ) : (
             <div className="waiting">
               {myDecision ? 'A decision is waiting for you.' : active ? <>Waiting for <ClanName data={data} clan={active} />…</> : '…'}
@@ -153,7 +212,8 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
           <div className="ai-controls small">
             AI speed{' '}
             <select value={aiDelay} onChange={(e) => setAiDelay(Number(e.target.value))}>
-              <option value={1200}>slow</option>
+              <option value={1500}>slow</option>
+              <option value={900}>watching</option>
               <option value={500}>normal</option>
               <option value={150}>fast</option>
               <option value={0}>instant</option>
@@ -189,13 +249,14 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
         </section>
       </div>
 
-      {myDecision && !report && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
+      {myDecision && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
       {confirm && (
         <AttackConfirm game={game} data={data} target={confirm} onCancel={() => setConfirm(null)}
           onConfirm={() => { act(confirm.action); setConfirm(null); }} />
       )}
-      {report && <BattleReport game={game} data={data} b={report} onClose={() => setReport(null)} />}
-      {game.step === 'gameOver' && !report && <EndScreen game={game} data={data} onExportLog={exportLog} onMenu={onMenu} />}
+      {report && <BattleReport game={game} data={data} b={report} onClose={closeReport} />}
+      {game.step === 'gameOver' && <EndScreen game={game} data={data} onExportLog={exportLog} onMenu={onMenu} />}
+    </div>
     </div>
   );
 }

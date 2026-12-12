@@ -17,6 +17,7 @@ import {
 } from '../engine';
 import { placeName, rgb } from './logic';
 import { UnitIcon, UnitList } from './UnitIcon';
+import { CardArt } from './art';
 
 const ERA = ['I', 'II', 'III'];
 
@@ -150,6 +151,7 @@ export function CardDetail({ data, id, price }: { data: GameData; id: string; pr
   if (!c) return null;
   return (
     <div className="detail">
+      <CardArt id={id} className="detail-art" />
       <h4>{c.name}</h4>
       <div className="detail-sub">
         {c.type[0]!.toUpperCase() + c.type.slice(1)} · Era {ERA[c.era - 1]}{c.clan ? ` · ${data.clans[c.clan].name} clan card` : ''}
@@ -200,6 +202,7 @@ export function EventDetail({ data, id }: { data: GameData; id: string }) {
   if (!ev) return null;
   return (
     <div className="detail">
+      <CardArt id={id} className="detail-art" />
       <h4>{ev.name}</h4>
       <div className="detail-sub">Season event{ev.nanban ? ' · Nanban (foreign trade)' : ''}</div>
       <p className="detail-text">{ev.text}</p>

@@ -221,7 +221,20 @@ export interface LogEntry {
   season: Season;
   era: number;
   text: string;
+  /** What happened, for summaries (the text says it for people). */
+  note?: LogNote;
 }
+
+/** A significant moment, attached to its log line. */
+export type LogNote =
+  | { kind: 'capture'; clan: Owner | null; from: Owner | null; place: string; castle: boolean }
+  | { kind: 'battle'; place: string; attacker: ClanId; defender: Owner; winner: Owner }
+  | { kind: 'develop'; clan: ClanId; card: string }
+  | { kind: 'agenda'; clan: ClanId; card: string }
+  | { kind: 'alliance'; clan: ClanId; other: ClanId }
+  | { kind: 'betrayal'; clan: ClanId; other: ClanId }
+  | { kind: 'daimyoKilled'; clan: ClanId }
+  | { kind: 'era'; era: number };
 
 export type VictoryType = 'domination' | 'shogunate' | 'provinces';
 

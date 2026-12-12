@@ -21,6 +21,7 @@ import { ClanName } from './Panels';
 import { placeName, rgb } from './logic';
 import { CardDetail, EventDetail } from './Details';
 import { hoverProps } from './Hover';
+import { CardArt } from './art';
 
 const ERA = ['I', 'II', 'III'];
 
@@ -29,6 +30,7 @@ export function CardView({ data, id, extra, children, dim, price }: { data: Game
   if (!c) return null;
   return (
     <div {...hoverProps(`card:${id}:${price ?? ''}`, () => <CardDetail data={data} id={id} price={price} />)} className={`card card-${c.type} has-detail ${dim ? 'dim' : ''}`} style={c.clan ? { borderColor: rgb(data.clans[c.clan].color) } : undefined}>
+      <CardArt id={id} className="card-art" />
       <div className="card-head">
         <strong>{c.name}</strong>
         <span className="card-type">{c.type}{c.type === 'upgrade' ? ` · ${c.cost?.money ?? 0}m` : ''}{c.clan ? ` · ${data.clans[c.clan].name}` : ''} · {ERA[c.era - 1]}</span>
@@ -184,7 +186,8 @@ export function EventBanner({ game, data }: { game: GameState; data: GameData })
   if (!game.options.events || !ev) return null;
   return (
     <div {...hoverProps(`event:${ev.id}`, () => <EventDetail data={data} id={ev.id} />)} className={`event-banner has-detail ${ev.effects.length ? '' : 'calm'}`}>
-      <strong>{ev.name}</strong> <span className="small">{ev.text}</span>
+      <CardArt id={ev.id} className="event-art" />
+      <span><strong>{ev.name}</strong> <span className="small">{ev.text}</span></span>
     </div>
   );
 }

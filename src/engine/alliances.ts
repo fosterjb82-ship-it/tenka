@@ -41,7 +41,7 @@ export function resolveAllianceOffer(state: GameState, data: GameData, clan: Cla
   b.ally = from;
   a.allianceSeasons = 0;
   b.allianceSeasons = 0;
-  log(state, data, `${data.clans[from].name} and ${data.clans[clan].name} form an alliance.`);
+  log(state, data, `${data.clans[from].name} and ${data.clans[clan].name} form an alliance.`, { kind: 'alliance', clan: from, other: clan });
 }
 
 /** Winter: each allied clan may end its alliance peacefully. */

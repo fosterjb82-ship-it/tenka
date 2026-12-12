@@ -22,7 +22,8 @@ import {
 import { allianceButton, EventBanner } from './Cards';
 import { countUnits, placeName, rgb } from './logic';
 import { UnitIcon, UnitList } from './UnitIcon';
-import { ClanDetail, UnitDetail } from './Details';
+import { CardDetail, ClanDetail, UnitDetail } from './Details';
+import { CardArt } from './art';
 import { hoverProps } from './Hover';
 
 export function ClanName({ data, clan }: { data: GameData; clan: ClanId }) {
@@ -67,6 +68,21 @@ export function TopBar({ game, data }: { game: GameState; data: GameData }) {
   );
 }
 
+/** Upgrades in play as small picture chips; hover one for the card. */
+export function UpgradeChips({ data, ids }: { data: GameData; ids: string[] }) {
+  if (!ids.length) return <span className="muted">none yet</span>;
+  return (
+    <span className="upgrade-chips">
+      {ids.map((id, i) => (
+        <span key={`${id}-${i}`} {...hoverProps(`card:${id}:`, () => <CardDetail data={data} id={id} />)} className="upgrade-chip has-detail">
+          <CardArt id={id} className="chip-art" />
+          <span>{data.cards[id]?.name}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function ClanPanel({ game, data, clan }: { game: GameState; data: GameData; clan: ClanId }) {
   const c = clanState(game, clan);
   const h = harvestIncome(game, clan, data);
@@ -84,7 +100,7 @@ export function ClanPanel({ game, data, clan }: { game: GameState; data: GameDat
         <div>Harvest (Autumn): +{h.rice} rice, +{h.money} money{h.trade.length ? ` (trade ${h.trade.map((t) => t.zone).join(', ')})` : ''}{h.blockaded.length ? `, ${h.blockaded.join(', ')} blockaded` : ''}{h.upgradeMoney ? `, upgrades +${h.upgradeMoney}` : ''}{h.eventRice ? `, event ${h.eventRice > 0 ? '+' : ''}${h.eventRice} rice` : ''}</div>
         <div>Upkeep (Winter): −{u.rice} rice for {u.landUnits} land units{u.riceDiscount ? ` (−${u.riceDiscount} from cards and events)` : ''}{u.riceSurcharge ? ` (+${u.riceSurcharge} Harsh Winter)` : ''}, −{u.money} money for {u.ships} ships</div>
         <div>Pool: <UnitList data={data} units={Object.fromEntries(UNIT_TYPES.filter((t) => t !== 'daimyo').map((t) => [t, pool[t]]))} /> <span className="muted">(left to muster)</span></div>
-        {c.upgrades.length > 0 && <div>Upgrades: {c.upgrades.map((id) => data.cards[id]?.name).join(', ')}</div>}
+        {game.options.cards && <div className="upgrades-row">Upgrades: <UpgradeChips data={data} ids={c.upgrades} /></div>}
         <div>Ally: {c.ally ? `${data.clans[c.ally].name} (${c.allianceSeasons} season${c.allianceSeasons === 1 ? '' : 's'})` : c.allianceBarredUntilEra > game.era ? `none (barred until Era ${c.allianceBarredUntilEra})` : 'none'}{c.daimyoAwaitingReturn ? ' · daimyo returns next Spring' : ''}{c.outOfKyotoRace ? ' · out of the race for Kyoto' : ''}</div>
         <div className="muted">{def.passiveText}</div>
       </div>
