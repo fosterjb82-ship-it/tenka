@@ -234,7 +234,10 @@ export type LogNote =
   | { kind: 'alliance'; clan: ClanId; other: ClanId }
   | { kind: 'betrayal'; clan: ClanId; other: ClanId }
   | { kind: 'daimyoKilled'; clan: ClanId }
-  | { kind: 'era'; era: number };
+  | { kind: 'era'; era: number }
+  | { kind: 'event'; event: string }
+  | { kind: 'eraEnd'; era: number; standings: { clan: ClanId; provinces: number; castles: number }[]; kyoto: Owner | null }
+  | { kind: 'victory'; clan: ClanId; type: VictoryType };
 
 export type VictoryType = 'domination' | 'shogunate' | 'provinces';
 

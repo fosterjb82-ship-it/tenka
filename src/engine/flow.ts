@@ -294,7 +294,7 @@ function seasonEnd(state: GameState, data: GameData): void {
 function endGame(state: GameState, data: GameData, victory: NonNullable<GameState['winner']>): void {
   state.winner = victory;
   state.step = 'gameOver';
-  log(state, data, `${data.clans[victory.clan].name} wins (${victory.type}): ${victory.reason}.`);
+  log(state, data, `${data.clans[victory.clan].name} wins (${victory.type}): ${victory.reason}.`, { kind: 'victory', clan: victory.clan, type: victory.type });
 }
 
 /** For sanity checks: the clan the engine expects to act, or throws. */

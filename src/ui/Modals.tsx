@@ -314,6 +314,16 @@ function DisbandModal({ game, data, decision, apply, auto }: { game: GameState; 
   );
 }
 
+/** Another clan's battle: play waits on this until Continue. */
+export function BattleResult({ game, data, b, onContinue }: { game: GameState; data: GameData; b: Battle; onContinue: () => void }) {
+  return (
+    <Modal title={`Battle of ${placeName(data, b.location)}`}>
+      <BattleSummary game={game} data={data} b={b} />
+      <div className="buttons"><button className="primary" autoFocus onClick={onContinue}>Continue</button></div>
+    </Modal>
+  );
+}
+
 /** The result of a battle you took part in: a card in the corner that doesn't stop play (closes itself after a while). */
 export function BattleReport({ game, data, b, onClose }: { game: GameState; data: GameData; b: Battle; onClose: () => void }) {
   const [hover, setHover] = useState(false);
@@ -333,7 +343,7 @@ export function BattleReport({ game, data, b, onClose }: { game: GameState; data
   );
 }
 
-export function EndScreen({ game, data, onExportLog, onMenu }: { game: GameState; data: GameData; onExportLog: () => void; onMenu: () => void }) {
+export function EndScreen({ game, data, onExportLog, onMenu, onChronicle }: { game: GameState; data: GameData; onExportLog: () => void; onMenu: () => void; onChronicle: () => void }) {
   const w = game.winner!;
   const standings = [...game.seats].sort((a, b) => controlledProvinces(game, b).length - controlledProvinces(game, a).length);
   return (
@@ -351,8 +361,9 @@ export function EndScreen({ game, data, onExportLog, onMenu }: { game: GameState
         </tbody>
       </table>
       <div className="buttons">
+        <button className="primary" onClick={onChronicle}>📜 Read the chronicle of this war</button>
         <button onClick={onExportLog}>Export game log</button>
-        <button className="primary" onClick={onMenu}>Main menu</button>
+        <button onClick={onMenu}>Main menu</button>
       </div>
     </Modal>
   );

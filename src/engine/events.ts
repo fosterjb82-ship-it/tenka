@@ -57,7 +57,7 @@ export function drawEvent(state: GameState, data: GameData): void {
   ev.current = id;
   const def = data.events[id];
   if (!def) return;
-  log(state, data, `Event: ${def.name}. ${def.text}`);
+  log(state, data, `Event: ${def.name}. ${def.text}`, { kind: 'event', event: id });
   for (const e of def.effects) applyEvent(state, data, e);
   if (def.nanban) {
     for (const clan of state.seats) {

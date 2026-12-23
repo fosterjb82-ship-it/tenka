@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { aiAction } from '../ai/ai';
-import { activeClan, applyAction, defaultData as data, EngineError, type Action, type Battle, type ClanId, type GameState } from '../engine';
+import { activeClan, applyAction, defaultData as data, EngineError, type Action, type Battle, type ClanId, type GameState, type Season } from '../engine';
 
 const SAVE_KEY = 'tenka.save.v1';
 
@@ -58,6 +58,29 @@ function isQuick(s: GameState): boolean {
   return QUICK.has(s.pending[0]?.type ?? '');
 }
 
+/** A moment play stops for until the player presses Continue. */
+export type Hold = { kind: 'battle'; battle: Battle } | { kind: 'event'; event: string; season: Season; year: number } | { kind: 'story'; title: string };
+
+/** A game already under way (it has a story to tell), as when a save is continued. */
+export function underway(game: GameState): boolean {
+  return game.step !== 'gameOver' && game.log.some((l) => l.note && l.note.kind !== 'event');
+}
+
+/** What the step from `prev` to `next` should stop for: other clans' battles (yours get the corner card) and each new season card. */
+export function holdsFor(prev: GameState, next: GameState, me: ClanId | null): Hold[] {
+  const out: Hold[] = [];
+  for (const entry of next.log.slice(prev.log.length)) {
+    const n = entry.note;
+    if (n?.kind === 'event') out.push({ kind: 'event', event: n.event, season: entry.season, year: entry.year });
+    if (n?.kind === 'battle' && next.lastBattle) {
+      const b = next.lastBattle;
+      const mine = me && (b.attacker === me || b.defender === me || b.supporters.some((x) => x.clan === me));
+      if (!mine) out.push({ kind: 'battle', battle: b });
+    }
+  }
+  return out;
+}
+
 export function useGame(initial: GameState) {
   const [game, setGame] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +92,10 @@ export function useGame(initial: GameState) {
   const [lastMove, setLastMove] = useState<{ clan: ClanId; action: Action } | null>(null);
   /** The last finished battle the human took part in (AI battles that follow at once don't hide it). */
   const [myBattle, setMyBattle] = useState<Battle | null>(null);
+  /** Moments waiting for Continue; AI play stops while any are left. */
+  const [holds, setHolds] = useState<Hold[]>(() => (underway(initial) ? [{ kind: 'story', title: 'The story so far' }] : []));
+  const addHold = useCallback((h: Hold) => setHolds((old) => [h, ...old]), []);
+  const release = useCallback(() => setHolds((h) => h.slice(1)), []);
   const noteBattle = (prev: GameState, next: GameState) => {
     const b = next.lastBattle;
     if (!b || b === prev.lastBattle || b.id === prev.lastBattle?.id) return;
@@ -80,6 +107,8 @@ export function useGame(initial: GameState) {
     try {
       const next = applyAction(gameRef.current, action, data);
       noteBattle(gameRef.current, next);
+      const h = holdsFor(gameRef.current, next, humanClan(next));
+      if (h.length) setHolds((old) => [...old, ...h]);
       gameRef.current = next;
       setGame(next);
       setError(null);
@@ -95,7 +124,7 @@ export function useGame(initial: GameState) {
 
   // AI clans act (and answer their decisions) on their own.
   useEffect(() => {
-    if (paused || game.step === 'gameOver') return;
+    if (paused || holds.length || game.step === 'gameOver') return;
     const who = activeClan(game);
     if (!who || game.clans[who]?.controller !== 'ai') return;
     const timer = setTimeout(() => {
@@ -112,13 +141,18 @@ export function useGame(initial: GameState) {
         s = applyAction(s, a, data);
         noteBattle(before, s);
         if (MAP_MOVES.has(a.type)) setLastMove({ clan: c, action: a });
+        const h = holdsFor(before, s, humanClan(s));
+        if (h.length) {
+          setHolds((old) => [...old, ...h]);
+          break;
+        }
         if (aiDelay > 0 && moves > 0 && !isQuick(s)) break;
       }
       gameRef.current = s;
       setGame(s);
     }, isQuick(game) ? 0 : aiDelay);
     return () => clearTimeout(timer);
-  }, [game, aiDelay, paused]);
+  }, [game, aiDelay, paused, holds.length]);
 
   useEffect(() => {
     try {
@@ -128,5 +162,5 @@ export function useGame(initial: GameState) {
     }
   }, [game]);
 
-  return { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load: setGame, lastMove, myBattle };
+  return { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load: setGame, lastMove, myBattle, holds, release, addHold };
 }

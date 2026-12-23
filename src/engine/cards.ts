@@ -95,7 +95,12 @@ function finishDraft(state: GameState, data: GameData): void {
 
 /** Era end: each clan keeps one card (its choice), the rest are discarded. */
 export function eraEndStep(state: GameState, data: GameData): void {
-  log(state, data, `Era ${state.era} ends.`);
+  log(state, data, `Era ${state.era} ends.`, {
+    kind: 'eraEnd',
+    era: state.era,
+    standings: state.seats.map((clan) => ({ clan, provinces: controlledProvinces(state, clan).length, castles: controlledCastles(state, clan, data).length })),
+    kyoto: state.provinces[data.rules.game.kyoto]?.controller ?? null,
+  });
   state.events.current = null;
   for (const clan of state.seats) {
     const hand = clanState(state, clan).hand;

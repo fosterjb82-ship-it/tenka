@@ -192,6 +192,26 @@ export function EventBanner({ game, data }: { game: GameState; data: GameData })
   );
 }
 
+/** A new season card, shown big; play waits until Continue. */
+export function SeasonCardModal({ data, id, season, year, onContinue }: { data: GameData; id: string; season: string; year: number; onContinue: () => void }) {
+  const ev = data.events[id];
+  if (!ev) return null;
+  return (
+    <Modal title={`${season[0]!.toUpperCase() + season.slice(1)}, Year ${year}`}>
+      <div className={`season-card ${ev.effects.length ? '' : 'calm'}`}>
+        <CardArt id={id} className="season-art" />
+        <div className="season-card-body">
+          <div className="small muted">Season event{ev.nanban ? ' · Nanban' : ''}</div>
+          <h3>{ev.name}</h3>
+          <p>{ev.text}</p>
+          {ev.effects.length > 0 && <p className="small muted">Lasts until the end of the season.</p>}
+        </div>
+      </div>
+      <div className="buttons"><button className="primary" autoFocus onClick={onContinue}>Continue</button></div>
+    </Modal>
+  );
+}
+
 // ---- Decisions ---------------------------------------------------------------
 
 type D<T extends Decision['type']> = Extract<Decision, { type: T }>;

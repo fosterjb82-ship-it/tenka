@@ -298,3 +298,15 @@ button.primary.attack { background: var(--red); border-color: var(--red); }
 .place-art { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 4px; }
 .tile-close { position: absolute; top: 12px; right: 14px; z-index: 1; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: #fffc; }
 .tile-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.season-card { display: flex; flex-direction: column; gap: 8px; background: #3b2a17; color: var(--paper); border-radius: 8px; overflow: hidden; }
+.season-card.calm { background: #efe4c8; color: var(--ink); }
+.season-art { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.season-card-body { padding: 0 14px 12px; }
+.season-card-body h3 { margin: 2px 0 4px; font-size: 22px; }
+.season-card .muted { color: inherit; opacity: .7; }
+
+.chronicle, .retold { max-height: 62vh; overflow-y: auto; padding-right: 6px; font-family: Georgia, 'Times New Roman', serif; line-height: 1.55; font-size: 15px; }
+.chronicle h4, .retold h4 { margin: 14px 0 4px; font-size: 17px; color: #7d1716; letter-spacing: .02em; }
+.chronicle section:first-child h4 { margin-top: 0; }
+.chronicle p, .retold p { margin: 0 0 9px; text-indent: 1.2em; }

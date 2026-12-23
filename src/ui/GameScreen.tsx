@@ -6,22 +6,24 @@ import { SinceReport, TurnBanner } from './Report';
 import { PlaceTile } from './PlaceTile';
 import { countUnits, fightsAt, marchGo, marchLegs, rgb, marchTargets, navalTargets, seaMarchTargets, unitsLeft, type Target } from './logic';
 import type { Region } from './mask';
-import { HandPanel, MarketPanel } from './Cards';
-import { AttackConfirm, BattleReport, DecisionModal, EndScreen } from './Modals';
+import { HandPanel, MarketPanel, SeasonCardModal } from './Cards';
+import { AttackConfirm, BattleReport, BattleResult, DecisionModal, EndScreen } from './Modals';
 import { ClanName, ClanPanel, ClansTable, Log, TopBar } from './Panels';
 import { ActionPanel, MAP_ACTIONS, type Wizard } from './ActionPanel';
 import { landHere, shipsIn, turnActions } from './turn';
 import { AudioControls, useGameAudio } from './audio/AudioControls';
-import { download, humanClan, parseSave, serializeSave, useGame } from './useGame';
+import { download, humanClan, parseSave, serializeSave, underway, useGame } from './useGame';
+import { ChronicleModal } from './Chronicle';
 
 const WATCH_KEY = 'tenka.watch';
-const WATCH_DELAY = 900;
+const WATCH_DELAY = 1600;
 function readWatch(): boolean {
   try { return localStorage.getItem(WATCH_KEY) !== 'off'; } catch { return true; }
 }
 
 export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: () => void }) {
-  const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load, lastMove, myBattle } = useGame(initial);
+  const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load, lastMove, myBattle, holds, release, addHold } = useGame(initial);
+  const hold = holds[0] ?? null;
   const me = humanClan(game);
   const active = activeClan(game);
   const myDecision = game.pending[0] && game.pending[0].clan === me ? game.pending[0] : null;
@@ -147,8 +149,9 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (focus) h.set(focus, 'watch');
     if (tile && !wizard) h.set(tile, 'selected');
     if (game.battle) h.set(game.battle.location, 'attack');
+    if (hold?.kind === 'battle') h.set(hold.battle.location, 'attack');
     return h;
-  }, [wizard, actions, targets, myDecision, game.battle, game, me, watch, lastMove, focus, tile]);
+  }, [wizard, actions, targets, myDecision, game.battle, game, me, watch, lastMove, focus, tile, hold]);
 
   function onRegionClick(r: Region) {
     if (myDecision?.type === 'retreat' && myDecision.options.includes(r.id)) {
@@ -212,8 +215,8 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
           <div className="ai-controls small">
             AI speed{' '}
             <select value={aiDelay} onChange={(e) => setAiDelay(Number(e.target.value))}>
-              <option value={1500}>slow</option>
-              <option value={900}>watching</option>
+              <option value={2600}>slow</option>
+              <option value={1600}>watching</option>
               <option value={500}>normal</option>
               <option value={150}>fast</option>
               <option value={0}>instant</option>
@@ -235,7 +238,9 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
               const f = e.target.files?.[0];
               if (!f) return;
               try {
-                load(parseSave(await f.text()));
+                const g = parseSave(await f.text());
+                load(g);
+                if (underway(g)) addHold({ kind: 'story', title: 'The story so far' });
                 setWizard(null);
               } catch (err) {
                 setError(String((err as Error).message));
@@ -243,19 +248,23 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
               e.target.value = '';
             }} />
           </label>
+          <button onClick={() => addHold({ kind: 'story', title: game.step === 'gameOver' ? 'The chronicle of this war' : 'The story so far' })}>📜 Chronicle</button>
           <button onClick={exportLog}>Export log</button>
           <button onClick={onMenu}>Main menu</button>
           <span className="muted">Seed {game.seed} · autosaved</span>
         </section>
       </div>
 
-      {myDecision && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
+      {hold?.kind === 'battle' && <BattleResult game={game} data={data} b={hold.battle} onContinue={release} />}
+      {hold?.kind === 'story' && <ChronicleModal game={game} data={data} me={me} title={hold.title} onClose={release} />}
+      {hold?.kind === 'event' && <SeasonCardModal data={data} id={hold.event} season={hold.season} year={hold.year} onContinue={release} />}
+      {myDecision && !hold && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
       {confirm && (
         <AttackConfirm game={game} data={data} target={confirm} onCancel={() => setConfirm(null)}
           onConfirm={() => { act(confirm.action); setConfirm(null); }} />
       )}
       {report && <BattleReport game={game} data={data} b={report} onClose={closeReport} />}
-      {game.step === 'gameOver' && <EndScreen game={game} data={data} onExportLog={exportLog} onMenu={onMenu} />}
+      {game.step === 'gameOver' && !hold && <EndScreen game={game} data={data} onExportLog={exportLog} onMenu={onMenu} onChronicle={() => addHold({ kind: 'story', title: 'The chronicle of this war' })} />}
     </div>
     </div>
   );
