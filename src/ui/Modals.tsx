@@ -72,6 +72,33 @@ export function DiceRow({ data, dice, selected, onToggle }: { data: GameData; di
   );
 }
 
+/** Who is fighting whom, big and in their colours, with any supporters underneath. */
+export function BattleHeader({ data, b }: { data: GameData; b: Battle }) {
+  const plate = (side: Side) => {
+    const o = side === 'attacker' ? b.attacker : b.defender;
+    const colour = o === NEUTRAL ? '#7a7262' : rgb(data.clans[o].color);
+    const sup = b.supporters.filter((x) => x.side === side && x.clan !== o);
+    const won = b.outcome && b.outcome.winner === side;
+    const lost = b.outcome && b.outcome.winner !== side;
+    return (
+      <div className={`bh-side bh-${side} ${won ? 'bh-won' : ''} ${lost ? 'bh-lost' : ''}`}>
+        <div className="bh-plate" style={{ background: colour }}>{o === NEUTRAL ? 'Garrison' : data.clans[o].name}</div>
+        <div className="bh-role">{side === 'attacker' ? 'Attacker' : 'Defender'}{sup.length ? ` + ${sup.map((x) => data.clans[x.clan].name).join(', ')}` : ''}</div>
+      </div>
+    );
+  };
+  return (
+    <div className="battle-header">
+      {plate('attacker')}
+      <div className="bh-mid">
+        <div className="bh-swords">⚔</div>
+        <div className="bh-place">{b.kind === 'naval' ? 'Sea battle' : 'Battle'} of {placeName(data, b.location)}{b.bySea ? ', from the sea' : ''}</div>
+      </div>
+      {plate('defender')}
+    </div>
+  );
+}
+
 export function BattleSummary({ game, data, b }: { game: GameState; data: GameData; b: Battle }) {
   const side = (s: Side) => {
     const who = s === 'attacker' ? b.attacker : b.defender;
@@ -102,7 +129,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
   };
   return (
     <div className="battle-summary">
-      <div className="small muted">{b.kind === 'naval' ? 'Naval battle' : 'Battle'} at {placeName(data, b.location)}{b.bySea ? ' (landing from the sea)' : ''}</div>
+      <BattleHeader data={data} b={b} />
       <BattleField game={game} data={data} b={b} />
       <div className="battle-sides">{side('attacker')}{side('defender')}</div>
       {b.outcome && (
@@ -319,9 +346,9 @@ function DisbandModal({ game, data, decision, apply, auto }: { game: GameState; 
 /** A finished battle: play waits on this until Continue. Yours say how it went for you. */
 export function BattleResult({ game, data, b, me, onContinue }: { game: GameState; data: GameData; b: Battle; me: ClanId | null; onContinue: () => void }) {
   const side = !me ? null : b.attacker === me ? 'attacker' : b.defender === me ? 'defender' : b.supporters.find((x) => x.clan === me)?.side ?? null;
-  const verdict = side && b.outcome ? (b.outcome.winner === side ? ' — Victory!' : ' — Defeat') : '';
+  const verdict = side && b.outcome ? (b.outcome.winner === side ? 'Victory!' : 'Defeat') : 'Battle result';
   return (
-    <Modal title={`Battle of ${placeName(data, b.location)}${verdict}`}>
+    <Modal title={verdict}>
       <BattleSummary game={game} data={data} b={b} />
       <div className="buttons"><button className="primary" autoFocus onClick={onContinue}>Continue</button></div>
     </Modal>

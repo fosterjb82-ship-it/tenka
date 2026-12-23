@@ -34,6 +34,8 @@ interface Props {
   highlights: Map<string, Highlight>;
   onRegionClick: (r: Region) => void;
   arrows?: MapArrow[];
+  /** Where a battle is being fought, or was just fought (its result is on screen). */
+  battleAt?: string | null;
 }
 
 const MIN_ZOOM = 1;
@@ -58,7 +60,7 @@ export function zoomAt(v: View, factor: number, cx: number, cy: number, w: numbe
   return clampView({ s, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }, w, h);
 }
 
-export function Board({ game, data, highlights, onRegionClick, arrows = [] }: Props) {
+export function Board({ game, data, highlights, onRegionClick, arrows = [], battleAt }: Props) {
   const { board } = data.map;
   const [mask, setMask] = useState<RegionMask | null>(null);
   const [hover, setHover] = useState<{ region: Region; x: number; y: number } | null>(null);
@@ -273,7 +275,7 @@ export function Board({ game, data, highlights, onRegionClick, arrows = [] }: Pr
             <Stacks key={z.id} game={game} data={data} location={z.id} x={z.anchor[0]} y={z.anchor[1]} fortify={0} />
           ))}
           {arrows.map((a, i) => <Arrow key={`${a.from}-${a.to}-${i}`} data={data} arrow={a} />)}
-          {game.battle && <BattleMarker data={data} location={game.battle.location} />}
+          {(battleAt ?? game.battle?.location) && <BattleMarker data={data} location={(battleAt ?? game.battle?.location)!} />}
         </svg>
       </div>
       {!mask && <div className="board-loading">Loading map…</div>}
@@ -391,13 +393,24 @@ function Arrow({ data, arrow }: { data: GameData; arrow: MapArrow }) {
   );
 }
 
+/** Crossed swords over the place being fought over, with a pulsing ring. */
 function BattleMarker({ data, location }: { data: GameData; location: string }) {
   const a = data.provinceById[location]?.anchor ?? data.seaZoneById[location]?.anchor;
   if (!a) return null;
+  const sword = (
+    <g>
+      <path d="M-3 -30 L3 -30 L3 10 L-3 10 Z" fill="#e8e6e0" stroke="#2a2320" strokeWidth={1.5} />
+      <path d="M-3 -30 L0 -36 L3 -30 Z" fill="#e8e6e0" stroke="#2a2320" strokeWidth={1.5} />
+      <rect x={-11} y={10} width={22} height={5} rx={2} fill="#d4a636" stroke="#2a2320" strokeWidth={1.5} />
+      <rect x={-3.5} y={15} width={7} height={14} rx={2} fill="#3a2a20" stroke="#2a2320" strokeWidth={1} />
+    </g>
+  );
   return (
-    <g transform={`translate(${a[0]}, ${a[1] - 30})`} pointerEvents="none">
-      <circle r={20} className="battle-marker" />
-      <text y={8} textAnchor="middle" fontSize={24}>⚔</text>
+    <g transform={`translate(${a[0]}, ${a[1] - 34})`} pointerEvents="none" className="battle-mark">
+      <circle r={46} className="battle-ring" />
+      <circle r={34} className="battle-marker" />
+      <g transform="rotate(40)">{sword}</g>
+      <g transform="rotate(-40)">{sword}</g>
     </g>
   );
 }

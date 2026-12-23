@@ -14,6 +14,7 @@ import { landHere, shipsIn, turnActions } from './turn';
 import { AudioControls, useGameAudio } from './audio/AudioControls';
 import { download, humanClan, parseSave, serializeSave, underway, useGame } from './useGame';
 import { ChronicleModal } from './Chronicle';
+import { StatusBar } from './StatusBar';
 
 const WATCH_KEY = 'tenka.watch';
 const WATCH_DELAY = 1600;
@@ -77,7 +78,8 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
   useEffect(() => {
     if (!wizard || !me) return;
     const info = actions.find((a) => a.kind === wizard.kind);
-    if (!info || info.blocked) return setWizard(null);
+    // Diplomacy stays open when blocked, to show why each clan can't be asked.
+    if (!info || (info.blocked && wizard.kind !== 'alliance')) return setWizard(null);
     if (wizard.from && MAP_ACTIONS.includes(wizard.kind) && !info.options.includes(wizard.from)) setWizard(null);
   }, [actions, wizard, me]);
   // Escape cancels the action being set up.
@@ -177,9 +179,10 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
   return (
     <div className="game-wrap">
     <TurnBanner game={game} data={data} me={me} watch={watch} setWatch={setWatch} />
+    {me && <StatusBar game={game} data={data} me={me} myTurn={myTurn} />}
     <div className="game">
       <div className="board-col">
-        <Board game={game} data={data} highlights={highlights} onRegionClick={onRegionClick} arrows={arrows} />
+        <Board game={game} data={data} highlights={highlights} onRegionClick={onRegionClick} arrows={arrows} battleAt={hold?.kind === 'battle' ? hold.battle.location : null} />
         {tile && <PlaceTile game={game} data={data} id={tile} actions={actions} onStart={startAt} onClose={closeTile} />}
       </div>
       <div className="side-col">

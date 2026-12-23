@@ -54,7 +54,9 @@ h3 { font-size: 15px; }
 .stack-text { font: 700 16px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 2px; }
 .fortify { fill: #2b2118; stroke: #f1e6cc; stroke-width: 2; }
 .fortify-text { font: 700 15px system-ui, sans-serif; fill: #f1e6cc; }
-.battle-marker { fill: rgba(178,40,38,.85); stroke: #fff; stroke-width: 2; }
+.battle-marker { fill: rgba(178,40,38,.92); stroke: #fff; stroke-width: 4; }
+.battle-ring { fill: none; stroke: #ff3b2f; stroke-width: 6; transform-box: fill-box; transform-origin: center; animation: battle-ring 1.4s ease-out infinite; }
+@keyframes battle-ring { 0% { transform: scale(.75); opacity: .95; } 100% { transform: scale(1.5); opacity: 0; } }
 .tooltip { position: absolute; background: rgba(241,230,204,.97); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 13px; pointer-events: none; max-width: 280px; box-shadow: 0 2px 8px rgba(0,0,0,.35); z-index: 5; }
 
 /* Top bar */
@@ -343,3 +345,50 @@ button.primary.attack { background: var(--red); border-color: var(--red); }
 @media (prefers-reduced-motion: reduce) {
   .battlefield * { animation-duration: .01s !important; animation-delay: 0s !important; }
 }
+
+/* ---- Battle header: who fights whom ---- */
+.battle-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 0 0 6px; }
+.bh-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bh-attacker { align-items: flex-end; text-align: right; }
+.bh-defender { align-items: flex-start; }
+.bh-plate { color: #fff; font-weight: 700; font-size: 24px; letter-spacing: .03em; padding: 4px 16px; border-radius: 5px; border: 2px solid #2a2320; box-shadow: 0 2px 0 rgba(0,0,0,.25); text-shadow: 0 1px 2px rgba(0,0,0,.45); white-space: nowrap; transition: opacity .4s; }
+.bh-role { font-size: 12px; color: var(--muted, #6b6258); text-transform: uppercase; letter-spacing: .06em; }
+.bh-won .bh-plate { box-shadow: 0 0 0 3px #d4a636, 0 2px 0 rgba(0,0,0,.25); }
+.bh-won .bh-role::after { content: ' · wins'; color: #8a5a00; font-weight: 700; }
+.bh-lost .bh-plate { opacity: .55; }
+.bh-mid { text-align: center; }
+.bh-swords { font-size: 30px; line-height: 1; color: #b8322a; }
+.bh-place { font-size: 12px; color: var(--muted, #6b6258); white-space: nowrap; }
+
+/* ---- Status bar: your clan at a glance ---- */
+.status-bar { display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px 10px; padding: 6px 12px; background: #f1e8d2; color: var(--ink, #2a2320); border-bottom: 3px solid; flex: 0 0 auto; }
+.status-bar.my-turn { background: #fff6dc; box-shadow: inset 0 0 0 2px #d4a636; }
+.sb-clan { color: #fff; font-weight: 700; font-size: 18px; padding: 4px 12px; border-radius: 5px; display: flex; align-items: center; text-shadow: 0 1px 2px rgba(0,0,0,.4); border: 2px solid #2a2320; }
+.sb-res { display: grid; grid-template-columns: auto auto auto auto auto; grid-template-rows: auto auto; align-items: baseline; column-gap: 5px; padding: 2px 10px; border-left: 1px solid rgba(42,35,32,.18); }
+.sb-res > .sb-icon, .sb-res > .unit-icon, .sb-res > .sb-emoji { grid-row: 1; align-self: center; }
+.sb-icon { width: 26px; height: 22px; }
+.sb-emoji { font-size: 20px; }
+.sb-num { font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.sb-num.small { font-size: 18px; }
+.sb-label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #6b6258; }
+.sb-fore { grid-column: 1 / -1; grid-row: 2; font-size: 12px; color: #4a423a; white-space: nowrap; }
+.sb-fore .up { color: #2e7d32; font-weight: 700; }
+.sb-fore .down { color: #b8322a; font-weight: 700; }
+.sb-res.short { background: #fbe1dc; border-radius: 5px; }
+.sb-res.short .sb-fore b { color: #b8322a; }
+.sb-cards, .sb-ally { display: flex; align-items: center; gap: 6px; }
+.sb-ally-name { color: #fff; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.sb-effects { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; padding-left: 10px; border-left: 1px solid rgba(42,35,32,.18); }
+.sb-effect { font-size: 13px; padding: 4px 9px; border-radius: 14px; border: 1.5px solid; background: #fff; white-space: nowrap; cursor: help; }
+.sb-effect.bad { border-color: #b8322a; background: #fdeae6; color: #7a1d16; }
+.sb-effect.good { border-color: #2e7d32; background: #e7f4e4; color: #1d5a20; }
+.sb-effect.neutral { border-color: #6b6258; }
+
+/* ---- Diplomacy list ---- */
+.diplo-list { display: flex; flex-direction: column; gap: 6px; }
+.diplo-clan { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 6px 10px; background: #fffaf0; border: 1px solid rgba(42,35,32,.2); border-left: 6px solid; border-radius: 5px; }
+.diplo-name { font-weight: 700; font-size: 15px; }
+.diplo-stats { grid-column: 1; color: #4a423a; }
+.diplo-clan > button, .diplo-why { grid-column: 2; grid-row: 1 / span 2; }
+.diplo-why { color: #7a1d16; max-width: 180px; text-align: right; }
+.diplo-clan.blocked { opacity: .7; }

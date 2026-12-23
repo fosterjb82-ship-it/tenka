@@ -5,7 +5,11 @@
 import { useState, type ReactNode } from 'react';
 import {
   agendaProgress,
+  allianceBlock,
+  clanUnitTotals,
   clanState,
+  controlledCastles,
+  controlledProvinces,
   marketPrice,
   upgradeCost,
   type Action,
@@ -16,7 +20,7 @@ import {
   type UnitCounts,
 } from '../engine';
 import { AgendaModal, CardView } from './Cards';
-import { countUnits, fightsAt, marchAction, marchGo, placeName, unitsLeft, type Target } from './logic';
+import { countUnits, fightsAt, marchAction, marchGo, placeName, rgb, unitsLeft, type Target } from './logic';
 import { ClanName, MusterPanel, SellRice, UnitPicker } from './Panels';
 import { UnitList } from './UnitIcon';
 import { ActionArt } from './art';
@@ -67,7 +71,7 @@ export function ActionPanel(p: Props) {
         <>
           <div className="action-grid">
             {actions.map((a) => (
-              <button key={a.kind} className={`action-tile ${a.blocked ? '' : 'ready'}`} disabled={!!a.blocked} title={a.blocked ?? a.help}
+              <button key={a.kind} className={`action-tile ${a.blocked ? '' : 'ready'}`} disabled={!!a.blocked && a.kind !== 'alliance'} title={a.blocked ?? a.help}
                 onClick={() => p.setWizard({ kind: a.kind, from: null, step: 0 })}>
                 <ActionArt kind={a.kind} className="tile-art" />
                 <strong>{a.label}</strong>
@@ -254,11 +258,29 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
     case 'alliance':
       return (
         <>
-          <p className="prompt">Propose an alliance to (they may refuse; it still uses your turn):</p>
-          <div className="choice-list">
-            {info.options.map((c) => (
-              <button key={c} onClick={() => act({ type: 'proposeAlliance', clan: me, target: c as ClanId })}><ClanName data={data} clan={c as ClanId} /></button>
-            ))}
+          <p className="prompt">Choose a clan to propose an alliance to. They may refuse, and asking still uses your turn. Allies can't attack each other and both earn income from the alliance.</p>
+          <div className="diplo-list">
+            {game.seats.filter((c) => c !== me).map((c) => {
+              const block = allianceBlock(game, data, me, c);
+              const ok = info.options.includes(c);
+              const t = clanUnitTotals(game, c);
+              const army = Object.entries(t).filter(([u]) => u !== 'ship').reduce((n, [, v]) => n + v, 0);
+              const ally = clanState(game, c).ally;
+              return (
+                <div key={c} className={`diplo-clan ${ok ? '' : 'blocked'}`} style={{ borderLeftColor: rgb(data.clans[c].color) }}>
+                  <div className="diplo-name"><ClanName data={data} clan={c} />{clanState(game, c).controller === 'human' ? ' (player)' : ''}</div>
+                  <div className="diplo-stats small">
+                    {plural(controlledProvinces(game, c).length, 'province')} · {plural(controlledCastles(game, c, data).length, 'castle')} · {plural(army, 'land unit')}, {plural(t.ship, 'ship')}
+                    {ally ? <> · allied with <ClanName data={data} clan={ally} /></> : ''}
+                  </div>
+                  {ok ? (
+                    <button className="primary" onClick={() => act({ type: 'proposeAlliance', clan: me, target: c })}>Propose alliance</button>
+                  ) : (
+                    <div className="diplo-why small">{block ?? 'Not possible now'}</div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </>
       );
@@ -271,6 +293,8 @@ function StepBody(p: Props & { wizard: Wizard; info: ActionInfo }) {
       );
   }
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The groups planned so far in a Move. */
 function Planned({ game, data, me, legs }: { game: GameState; data: GameData; me: ClanId; legs: MarchLeg[] }) {
