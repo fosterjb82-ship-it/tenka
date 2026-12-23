@@ -18,6 +18,7 @@ export {
   eligibleSupporters,
   sideUnits,
   supportUnits,
+  battleLineup,
   retreatOptions,
   defaultCasualties,
   playableTactics,

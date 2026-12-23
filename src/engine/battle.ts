@@ -23,6 +23,7 @@ import {
   type GameState,
   type Owner,
   type Side,
+  type BattleForce,
   type UnitCounts,
   type UnitType,
 } from './types';
@@ -174,6 +175,19 @@ export function sideUnits(state: GameState, data: GameData, b: Battle, side: Sid
   }
   for (const s of b.supporters) if (s.side === side) refs.push(...supportUnits(state, data, b, s.clan));
   return refs;
+}
+
+/** Everyone in the battle, side by side: the army, the defenders, and each supporter. */
+export function battleLineup(state: GameState, data: GameData, b: Battle): BattleForce[] {
+  const out: BattleForce[] = [{ owner: b.attacker, side: 'attacker', units: { ...b.army }, routed: {}, support: false, silenced: false }];
+  const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
+  out.push({ owner: b.defender, side: 'defender', units: { ...(f?.ready ?? {}) }, routed: { ...(f?.routed ?? {}) }, support: false, silenced: false });
+  for (const s of b.supporters) {
+    const units: UnitCounts = {};
+    for (const r of supportUnits(state, data, b, s.clan)) units[r.unit] = (units[r.unit] ?? 0) + r.count;
+    out.push({ owner: s.clan, side: s.side, units, routed: {}, support: true, silenced: b.silenced.includes(s.clan) });
+  }
+  return out;
 }
 
 /** The clan that makes a side's choices (null for a neutral garrison). */
@@ -418,6 +432,7 @@ function faces(dice: Die[]): string {
 }
 
 function roll(state: GameState, data: GameData, b: Battle): void {
+  b.lineup = battleLineup(state, data, b);
   for (const side of ['attacker', 'defender'] as Side[]) {
     b.dice[side] = rollGroups(state, data, sideGroups(state, data, b, side));
     log(state, data, `${side === 'attacker' ? 'Attacker' : 'Defender'} rolls ${b.dice[side].length} dice: ${faces(b.dice[side])}.`);
@@ -570,6 +585,7 @@ function destroy(state: GameState, data: GameData, b: Battle, r: BattleUnitRef):
   log(state, data, `${ownerName(data, r.owner)} loses ${r.count} ${data.units[r.unit].name.toLowerCase()}.`);
   const side: Side = r.owner === b.attacker || b.supporters.some((s) => s.clan === r.owner && s.side === 'attacker') ? 'attacker' : 'defender';
   b.losses[side][r.unit] = (b.losses[side][r.unit] ?? 0) + r.count;
+  (b.fallen ??= []).push({ owner: r.owner, unit: r.unit, count: r.count });
   if (r.unit === 'daimyo' && r.owner !== NEUTRAL) killDaimyo(state, data, r.owner);
   else addFallen(state, data, r.owner, r.unit, r.count);
 }

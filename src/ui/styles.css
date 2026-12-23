@@ -310,3 +310,36 @@ button.primary.attack { background: var(--red); border-color: var(--red); }
 .chronicle h4, .retold h4 { margin: 14px 0 4px; font-size: 17px; color: #7d1716; letter-spacing: .02em; }
 .chronicle section:first-child h4 { margin-top: 0; }
 .chronicle p, .retold p { margin: 0 0 9px; text-indent: 1.2em; }
+
+/* ---- Battlefield ---- */
+.battlefield { position: relative; margin: 4px 0 8px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(42, 35, 32, .35); background: #e9dfc6; }
+.battlefield svg { display: block; width: 100%; height: auto; }
+.bf-replay { position: absolute; right: 8px; bottom: 4px; font-size: 12px; background: rgba(244, 236, 216, .85); padding: 1px 6px; border-radius: 3px; }
+.bf-fig { transform-box: fill-box; transform-origin: 50% 100%; }
+.bf-dim { opacity: .5; }
+.bf-down { opacity: .4; filter: grayscale(1); }
+.bf-burst { fill: #d62a1e; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.bf-smoke, .bf-stamp { opacity: 0; }
+.bf-done .bf-side-attacker, .bf-done .bf-banner.bf-attacker { animation: bf-adv-l .8s ease-out both; }
+.bf-done .bf-side-defender, .bf-done .bf-banner.bf-defender { animation: bf-adv-r .8s ease-out both; }
+.bf-done .bf-smoke { animation: bf-smoke 2.2s ease-out .5s both; }
+.bf-done .bf-fall.bf-l { animation: bf-fall-l .7s ease-in both; }
+.bf-done .bf-fall.bf-r { animation: bf-fall-r .7s ease-in both; }
+.bf-done .bf-burst { animation: bf-burst .6s ease-out both; }
+.bf-done .bf-flee.bf-l { animation: bf-flee-l 1.3s ease-in 2.1s both; }
+.bf-done .bf-flee.bf-r { animation: bf-flee-r 1.3s ease-in 2.1s both; }
+.bf-done .bf-stamp { transform-box: fill-box; transform-origin: center; animation: bf-stamp .5s cubic-bezier(.2, 1.6, .4, 1) 3s both; }
+@keyframes bf-adv-l { 0% { transform: translateX(-8px); } 60% { transform: translateX(6px); } 100% { transform: translateX(0); } }
+@keyframes bf-adv-r { 0% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 100% { transform: translateX(0); } }
+@keyframes bf-smoke { 0% { opacity: 0; transform: translateY(4px); } 25% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes bf-burst { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: .75; } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes bf-fall-l { 0% { transform: none; } 30% { filter: brightness(1.8) sepia(1) hue-rotate(-40deg) saturate(6); } 100% { transform: rotate(-82deg) translateY(2px); opacity: .45; filter: grayscale(1); } }
+@keyframes bf-fall-r { 0% { transform: none; } 30% { filter: brightness(1.8) sepia(1) hue-rotate(-40deg) saturate(6); } 100% { transform: rotate(82deg) translateY(2px); opacity: .45; filter: grayscale(1); } }
+.bf-done .bf-fall.bf-ship { animation-name: bf-sink; }
+@keyframes bf-sink { 0% { transform: none; } 30% { transform: rotate(-8deg); } 100% { transform: translateY(14px) rotate(-16deg); opacity: .2; } }
+@keyframes bf-flee-l { 0% { transform: none; } 100% { transform: translateX(-60px) scaleX(-1); opacity: .25; filter: grayscale(1); } }
+@keyframes bf-flee-r { 0% { transform: none; } 100% { transform: translateX(60px) scaleX(-1); opacity: .25; filter: grayscale(1); } }
+@keyframes bf-stamp { 0% { opacity: 0; transform: scale(2.2) rotate(-6deg); } 100% { opacity: 1; transform: scale(1) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .battlefield * { animation-duration: .01s !important; animation-delay: 0s !important; }
+}

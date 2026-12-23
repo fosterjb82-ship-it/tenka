@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { aiAction } from '../src/ai/ai';
+import { applyAction, createGame, defaultData as data, type Battle, type GameState } from '../src/engine';
+import { BattleField } from '../src/ui/BattleField';
+import { ALL_CLANS } from './helpers';
+
+function battles(seed: number): { s: GameState; b: Battle }[] {
+  let s = createGame({ seed, players: ALL_CLANS.map((clan) => ({ clan, controller: 'ai' as const, difficulty: 'normal' as const })) }, data);
+  const out: { s: GameState; b: Battle }[] = [];
+  for (let i = 0; i < 800 && s.step !== 'gameOver'; i++) {
+    const n = applyAction(s, aiAction(s, data), data);
+    if (n.lastBattle && n.lastBattle.id !== s.lastBattle?.id) out.push({ s: n, b: n.lastBattle });
+    s = n;
+  }
+  return out;
+}
+
+describe('battle scene', () => {
+  const all = battles(4);
+
+  it('records who fought and who fell, clan by clan', () => {
+    expect(all.length).toBeGreaterThan(5);
+    for (const { b } of all) {
+      expect(b.lineup?.some((f) => f.side === 'attacker' && f.owner === b.attacker && !f.support)).toBe(true);
+      for (const s of b.supporters) expect(b.lineup?.some((f) => f.owner === s.clan && f.support && f.side === s.side)).toBe(true);
+      const lost = Object.values(b.losses.attacker).concat(Object.values(b.losses.defender)).reduce((a, n) => a + (n ?? 0), 0);
+      expect((b.fallen ?? []).reduce((a, f) => a + f.count, 0)).toBe(lost);
+    }
+  });
+
+  it('draws one figure per unit, and marks the fallen', () => {
+    const { s, b } = all.find(({ b }) => (b.fallen?.length ?? 0) > 0)!;
+    const html = renderToStaticMarkup(createElement(BattleField, { game: s, data, b }));
+    const units = b.lineup!.reduce((n, f) => n + Object.values(f.units).concat(Object.values(f.routed)).reduce((a, c) => a + (c ?? 0), 0), 0);
+    expect(html.match(/class="bf-fig /g)?.length).toBe(units);
+    expect(html.match(/bf-fall /g)?.length).toBe(b.fallen!.reduce((a, f) => a + f.count, 0));
+    expect(html).toContain('wins');
+    // Before the result: no fates, no winner.
+    const before = renderToStaticMarkup(createElement(BattleField, { game: s, data, b: { ...b, outcome: null } }));
+    expect(before).not.toContain('bf-fall');
+    expect(before).not.toContain('wins');
+  });
+});

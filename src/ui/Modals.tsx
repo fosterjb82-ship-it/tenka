@@ -1,3 +1,4 @@
+import { BattleField } from './BattleField';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   clanState,
@@ -85,7 +86,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
     return (
       <div className="battle-side">
         <div className="side-title">{s === 'attacker' ? 'Attacker' : 'Defender'}: {ownerLabel(data, who)}</div>
-        {!b.outcome && <div className="small"><UnitList data={data} units={units} /></div>}
+        <div className="small"><UnitList data={data} units={b.lineup?.find((f) => f.side === s && !f.support)?.units ?? units} /></div>
         {sup.length > 0 && <div className="small">Support: {sup.map((x) => `${data.clans[x.clan].name}${b.silenced.includes(x.clan) ? ' (dice cancelled)' : ''}`).join(', ')}</div>}
         {tactic && (
           <div className="small">Tactic: <span className={b.cancelled.includes(s) ? 'struck' : ''} title={data.cards[tactic]?.text}>{data.cards[tactic]?.name}</span>{b.cancelled.includes(s) ? ' (cancelled)' : ''}</div>
@@ -102,6 +103,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
   return (
     <div className="battle-summary">
       <div className="small muted">{b.kind === 'naval' ? 'Naval battle' : 'Battle'} at {placeName(data, b.location)}{b.bySea ? ' (landing from the sea)' : ''}</div>
+      <BattleField game={game} data={data} b={b} />
       <div className="battle-sides">{side('attacker')}{side('defender')}</div>
       {b.outcome && (
         <div className="battle-result">

@@ -187,6 +187,20 @@ export interface BattleOutcome {
   winner: Side;
 }
 
+/** One clan's (or the garrison's) troops in a battle, as they stood when the dice were rolled. */
+export interface BattleForce {
+  owner: Owner;
+  side: Side;
+  /** Ready units that fight. */
+  units: UnitCounts;
+  /** Units already routed in the battle's place (they don't roll but can fall). */
+  routed: UnitCounts;
+  /** Brought in as support from next door. */
+  support: boolean;
+  /** Its dice were cancelled (Turncoat). */
+  silenced: boolean;
+}
+
 export interface Battle {
   id: number;
   kind: 'land' | 'naval';
@@ -214,6 +228,10 @@ export interface Battle {
   outcome: BattleOutcome | null;
   /** Units destroyed on each side (casualties, routed defenders, no retreat). */
   losses: Record<Side, UnitCounts>;
+  /** Who stood on each side when the dice were rolled (missing in older saves). */
+  lineup?: BattleForce[];
+  /** Units destroyed, by owner (missing in older saves). */
+  fallen?: { owner: Owner; unit: UnitType; count: number }[];
 }
 
 export interface LogEntry {
