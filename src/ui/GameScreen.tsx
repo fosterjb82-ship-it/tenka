@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activeClan, defaultData as data, type Action, type Battle, type GameState, type UnitCounts } from '../engine';
+import { activeClan, defaultData as data, type Action, type GameState, type UnitCounts } from '../engine';
 import { Board, type Highlight, type MapArrow } from './Board';
 import { reportSince } from './chronicle';
 import { SinceReport, TurnBanner } from './Report';
@@ -7,7 +7,7 @@ import { PlaceTile } from './PlaceTile';
 import { countUnits, fightsAt, marchGo, marchLegs, rgb, marchTargets, navalTargets, seaMarchTargets, unitsLeft, type Target } from './logic';
 import type { Region } from './mask';
 import { HandPanel, MarketPanel, SeasonCardModal } from './Cards';
-import { AttackConfirm, BattleReport, BattleResult, DecisionModal, EndScreen } from './Modals';
+import { AttackConfirm, BattleResult, DecisionModal, EndScreen } from './Modals';
 import { ClanName, ClanPanel, ClansTable, Log, TopBar } from './Panels';
 import { ActionPanel, MAP_ACTIONS, type Wizard } from './ActionPanel';
 import { landHere, shipsIn, turnActions } from './turn';
@@ -22,7 +22,7 @@ function readWatch(): boolean {
 }
 
 export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: () => void }) {
-  const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load, lastMove, myBattle, holds, release, addHold } = useGame(initial);
+  const { game, apply, error, setError, aiDelay, setAiDelay, paused, setPaused, load, lastMove, holds, release, addHold } = useGame(initial);
   const hold = holds[0] ?? null;
   const me = humanClan(game);
   const active = activeClan(game);
@@ -33,10 +33,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
   const [picked, setPicked] = useState<UnitCounts>({});
   const [ships, setShips] = useState(0);
   const [confirm, setConfirm] = useState<Target | null>(null);
-  const [report, setReport] = useState<Battle | null>(null);
-  const [seenBattle, setSeenBattle] = useState(game.lastBattle?.id ?? 0);
   useGameAudio(game, me, !!confirm?.battle);
-  const closeReport = useCallback(() => setReport(null), []);
 
   // Watching other players: their turns play slowly with each move drawn on the map.
   // Off: they play instantly and the report below sums up what happened.
@@ -70,14 +67,6 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
     if (a.type === 'seaMarch' || a.type === 'navalMove') return [{ from: a.from, to: a.to, color }];
     return [];
   }, [watch, lastMove, me, wizard]);
-
-  // Show a report for each finished battle the human took part in.
-  useEffect(() => {
-    if (myBattle && myBattle.id > seenBattle) {
-      setSeenBattle(myBattle.id);
-      setReport(myBattle);
-    }
-  }, [myBattle, seenBattle]);
 
   // What you can do this turn (recomputed when the game changes).
   const actions = useMemo(() => (myTurn && me ? turnActions(game, data, me) : []), [game, myTurn, me]);
@@ -255,7 +244,7 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
         </section>
       </div>
 
-      {hold?.kind === 'battle' && <BattleResult game={game} data={data} b={hold.battle} onContinue={release} />}
+      {hold?.kind === 'battle' && <BattleResult game={game} data={data} b={hold.battle} me={me} onContinue={release} />}
       {hold?.kind === 'story' && <ChronicleModal game={game} data={data} me={me} title={hold.title} onClose={release} />}
       {hold?.kind === 'event' && <SeasonCardModal data={data} id={hold.event} season={hold.season} year={hold.year} onContinue={release} />}
       {myDecision && !hold && <DecisionModal key={`${game.log.length}-${game.pending.length}-${myDecision.type}`} game={game} data={data} decision={myDecision} apply={apply} />}
@@ -263,7 +252,6 @@ export function GameScreen({ initial, onMenu }: { initial: GameState; onMenu: ()
         <AttackConfirm game={game} data={data} target={confirm} onCancel={() => setConfirm(null)}
           onConfirm={() => { act(confirm.action); setConfirm(null); }} />
       )}
-      {report && <BattleReport game={game} data={data} b={report} onClose={closeReport} />}
       {game.step === 'gameOver' && !hold && <EndScreen game={game} data={data} onExportLog={exportLog} onMenu={onMenu} onChronicle={() => addHold({ kind: 'story', title: 'The chronicle of this war' })} />}
     </div>
     </div>

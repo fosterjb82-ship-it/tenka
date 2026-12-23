@@ -66,16 +66,14 @@ export function underway(game: GameState): boolean {
   return game.step !== 'gameOver' && game.log.some((l) => l.note && l.note.kind !== 'event');
 }
 
-/** What the step from `prev` to `next` should stop for: other clans' battles (yours get the corner card) and each new season card. */
-export function holdsFor(prev: GameState, next: GameState, me: ClanId | null): Hold[] {
+/** What the step from `prev` to `next` should stop for: every finished battle and each new season card. */
+export function holdsFor(prev: GameState, next: GameState): Hold[] {
   const out: Hold[] = [];
   for (const entry of next.log.slice(prev.log.length)) {
     const n = entry.note;
     if (n?.kind === 'event') out.push({ kind: 'event', event: n.event, season: entry.season, year: entry.year });
     if (n?.kind === 'battle' && next.lastBattle) {
-      const b = next.lastBattle;
-      const mine = me && (b.attacker === me || b.defender === me || b.supporters.some((x) => x.clan === me));
-      if (!mine) out.push({ kind: 'battle', battle: b });
+      out.push({ kind: 'battle', battle: next.lastBattle });
     }
   }
   return out;
@@ -107,7 +105,7 @@ export function useGame(initial: GameState) {
     try {
       const next = applyAction(gameRef.current, action, data);
       noteBattle(gameRef.current, next);
-      const h = holdsFor(gameRef.current, next, humanClan(next));
+      const h = holdsFor(gameRef.current, next);
       if (h.length) setHolds((old) => [...old, ...h]);
       gameRef.current = next;
       setGame(next);
@@ -141,7 +139,7 @@ export function useGame(initial: GameState) {
         s = applyAction(s, a, data);
         noteBattle(before, s);
         if (MAP_MOVES.has(a.type)) setLastMove({ clan: c, action: a });
-        const h = holdsFor(before, s, humanClan(s));
+        const h = holdsFor(before, s);
         if (h.length) {
           setHolds((old) => [...old, ...h]);
           break;

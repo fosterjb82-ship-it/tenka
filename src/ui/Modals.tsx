@@ -316,10 +316,12 @@ function DisbandModal({ game, data, decision, apply, auto }: { game: GameState; 
   );
 }
 
-/** Another clan's battle: play waits on this until Continue. */
-export function BattleResult({ game, data, b, onContinue }: { game: GameState; data: GameData; b: Battle; onContinue: () => void }) {
+/** A finished battle: play waits on this until Continue. Yours say how it went for you. */
+export function BattleResult({ game, data, b, me, onContinue }: { game: GameState; data: GameData; b: Battle; me: ClanId | null; onContinue: () => void }) {
+  const side = !me ? null : b.attacker === me ? 'attacker' : b.defender === me ? 'defender' : b.supporters.find((x) => x.clan === me)?.side ?? null;
+  const verdict = side && b.outcome ? (b.outcome.winner === side ? ' — Victory!' : ' — Defeat') : '';
   return (
-    <Modal title={`Battle of ${placeName(data, b.location)}`}>
+    <Modal title={`Battle of ${placeName(data, b.location)}${verdict}`}>
       <BattleSummary game={game} data={data} b={b} />
       <div className="buttons"><button className="primary" autoFocus onClick={onContinue}>Continue</button></div>
     </Modal>

@@ -12,22 +12,21 @@ function playToEnd(seed: number): GameState {
 }
 
 describe('pauses for the player', () => {
-  it('stops for each season card and for battles you were not in', () => {
+  it('stops for each season card and for every battle', () => {
     let s = createGame({ seed: 3, players: ALL_CLANS.map((clan) => ({ clan, controller: 'ai' as const, difficulty: 'normal' as const })) }, data);
     const kinds: string[] = [];
     let mineSeen = false;
     for (let i = 0; i < 600 && s.step !== 'gameOver'; i++) {
       const next = applyAction(s, aiAction(s, data), data);
-      for (const h of holdsFor(s, next, 'oda')) {
+      for (const h of holdsFor(s, next)) {
         kinds.push(h.kind);
-        if (h.kind === 'battle') expect([h.battle.attacker, h.battle.defender]).not.toContain('oda');
+        if (h.kind === 'battle' && [h.battle.attacker, h.battle.defender].includes('oda')) mineSeen = true;
       }
-      if (next.lastBattle && next.lastBattle !== s.lastBattle && [next.lastBattle.attacker, next.lastBattle.defender].includes('oda')) mineSeen = true;
       s = next;
     }
     expect(kinds).toContain('event');
     expect(kinds).toContain('battle');
-    expect(mineSeen).toBe(true); // Oda fought too, and those battles were not held
+    expect(mineSeen).toBe(true); // Oda's own battles stop too
   });
 });
 
