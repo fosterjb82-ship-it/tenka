@@ -4,6 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { aiAction } from '../src/ai/ai';
 import { applyAction, createGame, defaultData as data, type Battle, type GameState } from '../src/engine';
 import { BattleField } from '../src/ui/BattleField';
+import { holdsFor } from '../src/ui/useGame';
+import { BattleSummary } from '../src/ui/Modals';
+import { markRolled, resetDice } from '../src/ui/DiceRoll';
 import { ALL_CLANS } from './helpers';
 
 function battles(seed: number): { s: GameState; b: Battle }[] {
@@ -41,5 +44,46 @@ describe('battle scene', () => {
     const before = renderToStaticMarkup(createElement(BattleField, { game: s, data, b: { ...b, outcome: null } }));
     expect(before).not.toContain('bf-fall');
     expect(before).not.toContain('wins');
+  });
+
+  it('pauses once for each battle, showing that battle (not the one before)', () => {
+    for (const seed of [1, 2, 3]) {
+      let s = createGame({ seed, players: ALL_CLANS.map((clan) => ({ clan, controller: 'ai' as const, difficulty: 'normal' as const })) }, data);
+      let notes = 0;
+      let held = 0;
+      let last: { attacker: string; defender: string; place: string } | null = null;
+      for (let i = 0; i < 1500 && s.step !== 'gameOver'; i++) {
+        const n = applyAction(s, aiAction(s, data), data);
+        for (const e of n.log.slice(s.log.length)) if (e.note?.kind === 'battle') { notes++; last = e.note; }
+        for (const h of holdsFor(s, n)) {
+          if (h.kind !== 'battle') continue;
+          held++;
+          expect([h.battle.attacker, h.battle.defender, h.battle.location]).toEqual([last!.attacker, last!.defender, last!.place]);
+        }
+        s = n;
+      }
+      expect(held).toBe(notes);
+    }
+  }, 60000);
+
+  it('keeps the dice face down, and the result hidden, until they are rolled', () => {
+    resetDice();
+    const { s, b } = all.find(({ b }) => b.outcome && b.dice.attacker.length > 0)!;
+    // Make the attacker the human player: their battle waits for a click.
+    const game = { ...s, clans: { ...s.clans, [b.attacker]: { ...s.clans[b.attacker]!, controller: 'human' as const } } };
+    const before = renderToStaticMarkup(createElement(BattleSummary, { game, data, b }));
+    expect(before).toContain('face-down');
+    expect(before).toContain('Roll the dice');
+    expect(before).not.toContain('battle-result');
+    expect(before).not.toContain('bf-stamp');
+    markRolled(b.id);
+    const after = renderToStaticMarkup(createElement(BattleSummary, { game, data, b }));
+    expect(after).not.toContain('face-down');
+    expect(after).toContain('battle-result');
+    // Someone else's battle: no button, it rolls by itself.
+    resetDice();
+    const watching = renderToStaticMarkup(createElement(BattleSummary, { game: s, data, b }));
+    expect(watching).not.toContain('Roll the dice');
+    expect(watching).toContain('rolling');
   });
 });

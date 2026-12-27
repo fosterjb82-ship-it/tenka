@@ -392,3 +392,13 @@ button.primary.attack { background: var(--red); border-color: var(--red); }
 .diplo-clan > button, .diplo-why { grid-column: 2; grid-row: 1 / span 2; }
 .diplo-why { color: #7a1d16; max-width: 180px; text-align: right; }
 .diplo-clan.blocked { opacity: .7; }
+
+/* ---- Rolling the dice ---- */
+.die.face-down { background: #f4ecd8; color: #a89a7c; border: 2px dashed #b9a982; }
+.die.tumbling { animation: die-tumble .35s linear infinite; }
+@keyframes die-tumble { 0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(90deg) translateY(-5px); } 50% { transform: rotate(180deg) translateY(0); } 75% { transform: rotate(270deg) translateY(-4px); } 100% { transform: rotate(360deg) translateY(0); } }
+.dice .die:not(.tumbling):not(.face-down) { animation: die-land .3s ease-out; }
+@keyframes die-land { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.roll-cta { display: flex; justify-content: center; margin: 10px 0 4px; }
+.roll-btn { font-size: 20px; padding: 10px 26px; border-radius: 8px; animation: pulse 1.4s ease-in-out infinite; }
+.rolling-note { font-style: italic; color: #6b6258; font-size: 15px; }

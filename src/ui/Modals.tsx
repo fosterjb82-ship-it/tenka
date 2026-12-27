@@ -1,4 +1,6 @@
 import { BattleField } from './BattleField';
+import { audio } from './audio/audio';
+import { AfterRoll, HiddenDice, RollButton, useDice } from './DiceRoll';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   clanState,
@@ -63,7 +65,7 @@ export function DiceRow({ data, dice, selected, onToggle }: { data: GameData; di
   return (
     <span className="dice">
       {dice.map((d, i) => (
-        <button key={i} type="button" className={`die ${dieResult(data, d.unit, d.face)} ${selected?.has(i) ? 'sel' : ''}`} disabled={!onToggle}
+        <button key={`${i}-${d.face}`} type="button" className={`die ${dieResult(data, d.unit, d.face)} ${selected?.has(i) ? 'sel' : ''}`} disabled={!onToggle}
           onClick={() => onToggle?.(i)} title={`${data.units[d.unit].name}: ${dieResult(data, d.unit, d.face)}`}>
           <UnitIcon type={d.unit} size={10} className="die-unit" />{d.face}
         </button>
@@ -99,7 +101,11 @@ export function BattleHeader({ data, b }: { data: GameData; b: Battle }) {
   );
 }
 
-export function BattleSummary({ game, data, b }: { game: GameState; data: GameData; b: Battle }) {
+export function BattleSummary({ game, data, b: real }: { game: GameState; data: GameData; b: Battle }) {
+  // Until the dice have been rolled on screen, nothing that gives the result away is shown.
+  const { phase } = useDice(game, real);
+  const hidden = phase === 'waiting' || phase === 'rolling';
+  const b: Battle = hidden ? { ...real, outcome: null, losses: { attacker: {}, defender: {} }, fallen: [], routed: [] } : real;
   const side = (s: Side) => {
     const who = s === 'attacker' ? b.attacker : b.defender;
     const units =
@@ -118,7 +124,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
         {tactic && (
           <div className="small">Tactic: <span className={b.cancelled.includes(s) ? 'struck' : ''} title={data.cards[tactic]?.text}>{data.cards[tactic]?.name}</span>{b.cancelled.includes(s) ? ' (cancelled)' : ''}</div>
         )}
-        {b.dice[s].length > 0 && <div><DiceRow data={data} dice={b.dice[s]} /></div>}
+        {b.dice[s].length > 0 && <div>{hidden ? <HiddenDice data={data} dice={b.dice[s]} phase={phase} /> : <DiceRow data={data} dice={b.dice[s]} />}</div>}
         {b.outcome && (
           <div className="small">
             Score {b.outcome.score[s]} · lost <UnitList data={data} units={lost} none="nothing" />
@@ -132,6 +138,7 @@ export function BattleSummary({ game, data, b }: { game: GameState; data: GameDa
       <BattleHeader data={data} b={b} />
       <BattleField game={game} data={data} b={b} />
       <div className="battle-sides">{side('attacker')}{side('defender')}</div>
+      {hidden && <RollButton game={game} b={real} />}
       {b.outcome && (
         <div className="battle-result">
           {b.outcome.winner === 'attacker' ? data.clans[b.attacker].name : b.defender === NEUTRAL ? 'The neutral garrison' : data.clans[b.defender].name} wins
@@ -202,12 +209,14 @@ export function DecisionModal({ game, data, decision, apply }: { game: GameState
       return (
         <Modal title="Your army must retreat">
           {game.battle && <BattleSummary game={game} data={data} b={game.battle} />}
-          <p>Your surviving units retreat{game.battle?.tactics.defender?.startsWith('ordered_retreat') && !game.battle.cancelled.includes('defender') ? ' in good order' : ', routed'}. Choose where (or click a highlighted province):</p>
-          <div className="buttons">
-            {decision.options.map((o) => (
-              <button key={o} onClick={() => apply({ type: 'retreat', clan: decision.clan, to: o })}>{placeName(data, o)}</button>
-            ))}
-          </div>
+          <AfterRoll game={game} b={game.battle}>
+            <p>Your surviving units retreat{game.battle?.tactics.defender?.startsWith('ordered_retreat') && !game.battle.cancelled.includes('defender') ? ' in good order' : ', routed'}. Choose where (or click a highlighted province):</p>
+            <div className="buttons">
+              {decision.options.map((o) => (
+                <button key={o} onClick={() => apply({ type: 'retreat', clan: decision.clan, to: o })}>{placeName(data, o)}</button>
+              ))}
+            </div>
+          </AfterRoll>
         </Modal>
       );
     case 'disband':
@@ -254,12 +263,14 @@ function RerollModal({ game, data, decision, apply }: { game: GameState; data: G
   return (
     <Modal title="Your daimyo may reroll">
       <BattleSummary game={game} data={data} b={b} />
-      <p>Once per battle, reroll any of your side's dice. Click dice to choose (misses are pre-selected):</p>
-      <DiceRow data={data} dice={dice} selected={sel} onToggle={toggle} />
-      <div className="buttons">
-        <button className="primary" disabled={sel.size === 0} onClick={() => apply({ type: 'reroll', clan: decision.clan, dice: [...sel].sort((a, c) => a - c) })}>Reroll {sel.size}</button>
-        <button onClick={() => apply({ type: 'reroll', clan: decision.clan, dice: [] })}>Keep all</button>
-      </div>
+      <AfterRoll game={game} b={b}>
+        <p>Once per battle, reroll any of your side's dice. Click dice to choose (misses are pre-selected):</p>
+        <DiceRow data={data} dice={dice} selected={sel} onToggle={toggle} />
+        <div className="buttons">
+          <button className="primary" disabled={sel.size === 0} onClick={() => { audio.play('dice'); apply({ type: 'reroll', clan: decision.clan, dice: [...sel].sort((a, c) => a - c) }); }}>Reroll {sel.size}</button>
+          <button onClick={() => apply({ type: 'reroll', clan: decision.clan, dice: [] })}>Keep all</button>
+        </div>
+      </AfterRoll>
     </Modal>
   );
 }
@@ -276,6 +287,7 @@ function CasualtyModal({ game, data, decision, apply, auto }: { game: GameState;
   return (
     <Modal title={`Choose ${need} casualt${need === 1 ? 'y' : 'ies'}`}>
       <BattleSummary game={game} data={data} b={b} />
+      <AfterRoll game={game} b={b}>
       <p className="small">Your daimyo can only fall when he is the last unit on your side.</p>
       <div className="picker">
         {refs.map((r, i) => {
@@ -295,6 +307,7 @@ function CasualtyModal({ game, data, decision, apply, auto }: { game: GameState;
         <button className="primary" disabled={picked !== need} onClick={() => apply({ type: 'casualties', clan: decision.clan, picks })}>Confirm ({picked}/{need})</button>
         <button onClick={auto}>Cheapest first</button>
       </div>
+      </AfterRoll>
     </Modal>
   );
 }
@@ -346,11 +359,15 @@ function DisbandModal({ game, data, decision, apply, auto }: { game: GameState; 
 /** A finished battle: play waits on this until Continue. Yours say how it went for you. */
 export function BattleResult({ game, data, b, me, onContinue }: { game: GameState; data: GameData; b: Battle; me: ClanId | null; onContinue: () => void }) {
   const side = !me ? null : b.attacker === me ? 'attacker' : b.defender === me ? 'defender' : b.supporters.find((x) => x.clan === me)?.side ?? null;
-  const verdict = side && b.outcome ? (b.outcome.winner === side ? 'Victory!' : 'Defeat') : 'Battle result';
+  const { phase } = useDice(game, b);
+  const landed = phase === 'shown' || phase === 'none';
+  const verdict = !landed ? (side ? 'Your battle' : 'Battle') : side && b.outcome ? (b.outcome.winner === side ? 'Victory!' : 'Defeat') : 'Battle result';
   return (
     <Modal title={verdict}>
       <BattleSummary game={game} data={data} b={b} />
-      <div className="buttons"><button className="primary" autoFocus onClick={onContinue}>Continue</button></div>
+      <AfterRoll game={game} b={b}>
+        <div className="buttons"><button className="primary" autoFocus onClick={onContinue}>Continue</button></div>
+      </AfterRoll>
     </Modal>
   );
 }

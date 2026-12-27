@@ -52,6 +52,8 @@ const WAR_HOLD_MS = 8000;
  * Plays sounds for what just happened in the game and sets the music's mood:
  * war while the player is fighting (or about to), peace otherwise.
  */
+const ON_SCREEN = new Set(['dice', 'battleWon', 'battleLost', 'battleOver']);
+
 export function useGameAudio(game: GameState, me: ClanId | null, aboutToAttack: boolean): void {
   const seen = useRef(game.log.length);
   const seenBattle = useRef(game.lastBattle?.id ?? 0);
@@ -71,7 +73,8 @@ export function useGameAudio(game: GameState, me: ClanId | null, aboutToAttack: 
         setWarUntil(Date.now() + WAR_HOLD_MS);
       }
     }
-    audio.playAll(battleCue(cuesFor(fresh, me ? data.clans[me].name : null), won));
+    // Dice and battle results sound when the dice land on screen (see DiceRoll), not when the engine rolls them.
+    audio.playAll(battleCue(cuesFor(fresh, me ? data.clans[me].name : null), won).filter((c) => !ON_SCREEN.has(c)));
   }, [game, me]);
 
   const myBattle = !!me && !!game.battle && sideOf(game.battle, me) !== null;

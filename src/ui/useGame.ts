@@ -72,10 +72,11 @@ export function holdsFor(prev: GameState, next: GameState): Hold[] {
   for (const entry of next.log.slice(prev.log.length)) {
     const n = entry.note;
     if (n?.kind === 'event') out.push({ kind: 'event', event: n.event, season: entry.season, year: entry.year });
-    if (n?.kind === 'battle' && next.lastBattle) {
-      out.push({ kind: 'battle', battle: next.lastBattle });
-    }
   }
+  // A battle is shown once it has finished (retreats and casualties chosen), not when its result is
+  // logged: until then `lastBattle` is still the battle before it.
+  const b = next.lastBattle;
+  if (b && b.id !== prev.lastBattle?.id) out.push({ kind: 'battle', battle: b });
   return out;
 }
 
