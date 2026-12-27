@@ -98,11 +98,19 @@ class GameAudio {
     cues.forEach((c, i) => this.play(c, i * 0.35));
   }
 
+  private ducked = false;
+
+  /** Lowers the music while a voice is speaking (the chronicle read aloud). */
+  duck(on: boolean): void {
+    this.ducked = on;
+    this.applySettings();
+  }
+
   private applySettings(): void {
     if (!this.ctx || !this.musicGain || !this.sfxGain) return;
     const t = this.ctx.currentTime;
     // Squared for a more natural volume curve.
-    this.musicGain.gain.setTargetAtTime(this.settings.music ? this.settings.musicVolume ** 2 * 0.9 : 0, t, 0.3);
+    this.musicGain.gain.setTargetAtTime((this.settings.music ? this.settings.musicVolume ** 2 * 0.9 : 0) * (this.ducked ? 0.25 : 1), t, 0.3);
     this.sfxGain.gain.setTargetAtTime(this.settings.sfx ? this.settings.sfxVolume ** 2 : 0, t, 0.05);
   }
 

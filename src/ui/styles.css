@@ -418,3 +418,10 @@ button.primary.attack { background: var(--red); border-color: var(--red); }
 .tactic-detail { display: flex; flex-direction: column; gap: 6px; max-width: 300px; }
 .tactic-impact ul { margin: 4px 0 0; padding-left: 18px; }
 .tactic-impact li { margin: 2px 0; }
+
+/* ---- Chronicle read aloud ---- */
+.story-blocks h4:first-child { margin-top: 0; }
+.chronicle .reading { background: #fbeec9; box-shadow: -6px 0 0 #fbeec9, 6px 0 0 #fbeec9, inset 3px 0 0 #b8322a; border-radius: 3px; transition: background .3s; }
+.narrator { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 2px; padding: 6px 10px; background: #f4ead2; border: 1px solid rgba(42,35,32,.2); border-radius: 6px; }
+.narrator-play { font-weight: 700; }
+.narrator-note { color: #6b6258; }

@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClanId, GameData, GameState } from '../engine';
 import { Modal } from './Modals';
-import { storyText, tellStory } from './story';
+import { useNarrator } from './narrator';
+import { storyText, tellStory, type Chapter } from './story';
 import { download } from './useGame';
 
 type Sample = ((input: string, opts?: { onText?: (u: { text: string }) => void; signal?: AbortSignal; modelTier?: string }) => Promise<{ text: string }>) | null;
@@ -40,13 +41,39 @@ function retellPrompt(text: string, data: GameData, me: ClanId | null): string {
   ].filter(Boolean).join('\n');
 }
 
-/** Plain text with "## " heading lines, shown safely as headings and paragraphs. */
-function Retold({ text }: { text: string }) {
+interface Block {
+  heading: boolean;
+  text: string;
+}
+
+/** The story as headings and paragraphs (from the chronicle, or Claude's "## " heading lines). */
+function blocksOf(chapters: Chapter[], retold: string | null): Block[] {
+  if (retold !== null) {
+    return retold.split(/\n+/).filter((l) => l.trim()).map((l) => (l.startsWith('## ') ? { heading: true, text: l.slice(3) } : { heading: false, text: l }));
+  }
+  return chapters.flatMap((c) => [{ heading: true, text: c.title }, ...c.paragraphs.map((p) => ({ heading: false, text: p }))]);
+}
+
+const ROMAN: Record<string, string> = { I: 'One', II: 'Two', III: 'Three' };
+/** How a block should sound: era numerals as words, a pause after headings. */
+function spoken(b: Block): string {
+  const t = b.text.replace(/\bEra (III|II|I)\b/g, (_, n: string) => `Era ${ROMAN[n]}`);
+  return b.heading ? `${t}.` : t;
+}
+
+function StoryBlocks({ blocks, current, className }: { blocks: Block[]; current: number | null; className: string }) {
+  const refs = useRef<(HTMLElement | null)[]>([]);
+  useEffect(() => {
+    if (current !== null) refs.current[current]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [current]);
   return (
-    <div className="retold">
-      {text.split(/\n+/).filter((l) => l.trim()).map((l, i) =>
-        l.startsWith('## ') ? <h4 key={i}>{l.slice(3)}</h4> : <p key={i}>{l}</p>,
-      )}
+    <div className={className}>
+      {blocks.map((b, i) => {
+        const cls = i === current ? 'reading' : '';
+        return b.heading
+          ? <h4 key={i} ref={(el) => { refs.current[i] = el; }} className={cls}>{b.text}</h4>
+          : <p key={i} ref={(el) => { refs.current[i] = el; }} className={cls}>{b.text}</p>;
+      })}
     </div>
   );
 }
@@ -61,6 +88,11 @@ export function ChronicleModal({ game, data, me, title, onClose }: { game: GameS
   const [hidden, setHidden] = useState(false);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
+  const narrator = useNarrator();
+  const blocks = useMemo(() => blocksOf(chapters, retold), [chapters, retold]);
+  // A different text (Claude's retelling, or back to the plain one) stops the reading.
+  const { stop } = narrator;
+  useEffect(() => { stop(); }, [retold === null, stop]);
 
   const retell = async () => {
     if (!sample) return;
@@ -88,18 +120,30 @@ export function ChronicleModal({ game, data, me, title, onClose }: { game: GameS
         {chapters.length <= 1 && <p className="muted">Nothing worth a chronicler's ink has happened yet.</p>}
         {retold !== null ? (
           <>
-            <Retold text={retold || 'The chronicler dips his brush…'} />
+            {retold ? <StoryBlocks blocks={blocks} current={narrator.current} className="retold" /> : <p className="muted">The chronicler dips his brush…</p>}
             {!busy && <button className="link" onClick={() => setRetold(null)}>Show the plain chronicle</button>}
           </>
         ) : (
-          chapters.map((c) => (
-            <section key={c.title}>
-              <h4>{c.title}</h4>
-              {c.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-            </section>
-          ))
+          chapters.length > 1 && <StoryBlocks blocks={blocks} current={narrator.current} className="story-blocks" />
         )}
       </div>
+      {narrator.available && chapters.length > 1 && !(busy && retold !== null) && (
+        <div className="narrator">
+          {narrator.state === 'idle' ? (
+            <button className="narrator-play" onClick={() => narrator.play(blocks.map(spoken))}>▶ Listen to the {retold ? 'retelling' : 'chronicle'}</button>
+          ) : (
+            <>
+              {narrator.state === 'paused'
+                ? <button className="narrator-play" onClick={narrator.resume}>▶ Resume</button>
+                : <button className="narrator-play" onClick={narrator.pause}>⏸ Pause</button>}
+              <button onClick={narrator.stop}>■ Stop</button>
+              <span className="narrator-note small">{narrator.state === 'paused' ? 'Paused' : 'Reading aloud…'}{narrator.current !== null ? ` · ${narrator.current + 1} of ${blocks.length}` : ''}</span>
+            </>
+          )}
+          {narrator.state === 'idle' && <span className="narrator-note small muted">{narrator.claudeVoice ? 'Read in a Claude voice' : 'Read by your browser'}</span>}
+        </div>
+      )}
+      {narrator.problem && <p className="warn small">{narrator.problem}</p>}
       {problem && <p className="warn small">{problem}</p>}
       <div className="buttons">
         <button className="primary" onClick={onClose}>Continue</button>
