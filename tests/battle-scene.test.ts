@@ -7,6 +7,7 @@ import { BattleField } from '../src/ui/BattleField';
 import { holdsFor } from '../src/ui/useGame';
 import { BattleSummary } from '../src/ui/Modals';
 import { markRolled, resetDice } from '../src/ui/DiceRoll';
+import { tacticImpact } from '../src/ui/tactics';
 import { ALL_CLANS } from './helpers';
 
 function battles(seed: number): { s: GameState; b: Battle }[] {
@@ -86,4 +87,21 @@ describe('battle scene', () => {
     expect(watching).not.toContain('Roll the dice');
     expect(watching).toContain('rolling');
   });
+
+  it('says what each tactic card did in the battle', () => {
+    let played = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      for (const { b } of battles(seed)) {
+        for (const side of ['attacker', 'defender'] as const) {
+          if (!b.tactics[side]) continue;
+          played++;
+          const lines = tacticImpact(data, b, side);
+          expect(lines.length, `${b.tactics[side]} said nothing`).toBeGreaterThan(0);
+          if (b.cancelled.includes(side)) expect(lines[0]).toMatch(/^Cancelled/);
+          expect(lines.join(' ')).not.toMatch(/undefined|NaN/);
+        }
+      }
+    }
+    expect(played).toBeGreaterThan(10);
+  }, 60000);
 });

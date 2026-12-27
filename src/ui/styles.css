@@ -402,3 +402,19 @@ button.primary.attack { background: var(--red); border-color: var(--red); }
 .roll-cta { display: flex; justify-content: center; margin: 10px 0 4px; }
 .roll-btn { font-size: 20px; padding: 10px 26px; border-radius: 8px; animation: pulse 1.4s ease-in-out infinite; }
 .rolling-note { font-style: italic; color: #6b6258; font-size: 15px; }
+
+/* ---- Tactic card chip in battles ---- */
+.tactic-row { margin: 4px 0; }
+.tactic-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px 3px 3px; border: 1.5px solid #7d1716; border-radius: 6px; background: #fff8ea; cursor: help; max-width: 100%; }
+.tactic-chip:hover { background: #fdebd0; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.tactic-art { width: 54px; height: 30px; border-radius: 3px; flex: 0 0 auto; }
+.tactic-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.tactic-kind { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #7d1716; }
+.tactic-name { font-weight: 700; font-size: 14px; }
+.tactic-info { color: #7d1716; font-size: 14px; }
+.tactic-chip.cancelled { border-color: #9a9080; background: #eee8da; }
+.tactic-chip.cancelled .tactic-name { text-decoration: line-through; color: #6b6258; }
+.tactic-chip.cancelled .tactic-art { filter: grayscale(1); opacity: .6; }
+.tactic-detail { display: flex; flex-direction: column; gap: 6px; max-width: 300px; }
+.tactic-impact ul { margin: 4px 0 0; padding-left: 18px; }
+.tactic-impact li { margin: 2px 0; }

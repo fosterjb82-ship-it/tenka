@@ -230,6 +230,8 @@ export interface Battle {
   losses: Record<Side, UnitCounts>;
   /** Who stood on each side when the dice were rolled (missing in older saves). */
   lineup?: BattleForce[];
+  /** What each side's tactic card did, for people (missing in older saves). */
+  tacticLog?: Record<Side, string[]>;
   /** Units destroyed, by owner (missing in older saves). */
   fallen?: { owner: Owner; unit: UnitType; count: number }[];
 }

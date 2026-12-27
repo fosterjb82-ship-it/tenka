@@ -1,6 +1,7 @@
 import { BattleField } from './BattleField';
 import { audio } from './audio/audio';
 import { AfterRoll, HiddenDice, RollButton, useDice } from './DiceRoll';
+import { TacticChip } from './tactics';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   clanState,
@@ -115,15 +116,13 @@ export function BattleSummary({ game, data, b: real }: { game: GameState; data: 
     const sup = b.supporters.filter((x) => x.side === s);
     const lost = b.losses[s];
     // Tactics are face down until the dice are rolled.
-    const tactic = b.dice.attacker.length + b.dice.defender.length > 0 ? b.tactics[s] : null;
+    const revealedTactics = b.dice.attacker.length + b.dice.defender.length > 0;
     return (
       <div className="battle-side">
         <div className="side-title">{s === 'attacker' ? 'Attacker' : 'Defender'}: {ownerLabel(data, who)}</div>
         <div className="small"><UnitList data={data} units={b.lineup?.find((f) => f.side === s && !f.support)?.units ?? units} /></div>
         {sup.length > 0 && <div className="small">Support: {sup.map((x) => `${data.clans[x.clan].name}${b.silenced.includes(x.clan) ? ' (dice cancelled)' : ''}`).join(', ')}</div>}
-        {tactic && (
-          <div className="small">Tactic: <span className={b.cancelled.includes(s) ? 'struck' : ''} title={data.cards[tactic]?.text}>{data.cards[tactic]?.name}</span>{b.cancelled.includes(s) ? ' (cancelled)' : ''}</div>
-        )}
+        {revealedTactics && <div className="tactic-row"><TacticChip data={data} b={real} side={s} pending={hidden} /></div>}
         {b.dice[s].length > 0 && <div>{hidden ? <HiddenDice data={data} dice={b.dice[s]} phase={phase} /> : <DiceRow data={data} dice={b.dice[s]} />}</div>}
         {b.outcome && (
           <div className="small">

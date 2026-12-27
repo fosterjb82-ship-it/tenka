@@ -295,6 +295,13 @@ function strongestSupporter(state: GameState, data: GameData, b: Battle, side: S
   return best?.clan ?? null;
 }
 
+/** Notes what a side's tactic did in this battle (shown with the card). */
+function tnote(b: Battle, side: Side, text: string): void {
+  (b.tacticLog ??= { attacker: [], defender: [] })[side].push(text);
+}
+
+const fallenCount = (b: Battle) => (b.fallen ?? []).reduce((n, f) => n + f.count, 0);
+
 /** Turn the tactics face up and apply what happens before the roll. */
 function reveal(state: GameState, data: GameData, b: Battle): void {
   const sides: Side[] = ['attacker', 'defender'];
@@ -311,6 +318,7 @@ function reveal(state: GameState, data: GameData, b: Battle): void {
       if (e.card && !foeCard.startsWith(e.card)) continue;
       b.cancelled.push(foe);
       log(state, data, `${data.cards[foeCard]?.name} is cancelled.`);
+      tnote(b, side, `Cancelled the enemy's ${data.cards[foeCard]?.name}`);
     }
   }
   for (const side of sides) {
@@ -320,19 +328,22 @@ function reveal(state: GameState, data: GameData, b: Battle): void {
         const gone = b.supporters.filter((s) => s.side === foe);
         b.supporters = b.supporters.filter((s) => s.side !== foe);
         for (const s of gone) log(state, data, `${data.clans[s.clan].name}'s support is cancelled.`);
+        tnote(b, side, gone.length ? `Cancelled the support of ${gone.map((s) => data.clans[s.clan].name).join(', ')}` : 'The enemy had no supporters to cancel');
       } else if (e.type === 'flipSupporter') {
         const turn = strongestSupporter(state, data, b, foe, true);
         const entry = b.supporters.find((s) => s.clan === turn);
         if (turn && entry) {
           entry.side = side;
           log(state, data, `${data.clans[turn].name} switches sides!`);
-        }
+          tnote(b, side, `${data.clans[turn].name} switched sides to fight for you`);
+        } else tnote(b, side, 'The enemy had no supporter to turn');
       } else if (e.type === 'cancelSupporterDice') {
         const quiet = strongestSupporter(state, data, b, foe);
         if (quiet) {
           b.silenced.push(quiet);
           log(state, data, `${data.clans[quiet].name}'s supporting dice are cancelled.`);
-        }
+          tnote(b, side, `Cancelled the dice of ${data.clans[quiet].name}, the enemy's supporter`);
+        } else tnote(b, side, 'The enemy had no supporter whose dice could be cancelled');
       } else if (e.type === 'standUp' && side === 'defender' && b.defender !== NEUTRAL) {
         const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
         const routed = { ...(f?.routed ?? {}) };
@@ -343,7 +354,8 @@ function reveal(state: GameState, data: GameData, b: Battle): void {
           }
           addUnits(state, b.location, b.defender, routed);
           log(state, data, `${data.clans[b.defender].name} rallies ${describe(routed, data)}.`);
-        }
+          tnote(b, side, `Rallied ${describe(routed, data)} back into the fight`);
+        } else tnote(b, side, 'There were no routed units to rally');
       }
     }
   }
@@ -444,6 +456,7 @@ function roll(state: GameState, data: GameData, b: Battle): void {
       d.owner === mods.owner && dieResult(data, d.unit, d.face, mods) === 'miss' ? [i] : [],
     );
     for (const i of misses) (b.dice[side][i] as Die).face = rollD6(state);
+    tnote(b, side, misses.length ? `Rerolled ${misses.length} miss${misses.length === 1 ? '' : 'es'}` : 'There were no misses to reroll');
     if (misses.length) log(state, data, `${side === 'attacker' ? 'Attacker' : 'Defender'} rerolls ${misses.length} misses: now ${faces(b.dice[side])}.`);
   }
   for (const side of ['attacker', 'defender'] as Side[]) {
@@ -637,6 +650,7 @@ function afterOutcome(state: GameState, data: GameData, b: Battle, winner: Side)
   if (lose && hasEffect(data, b, winner, 'killDaimyo')) {
     const ref: BattleUnitRef | undefined = sideUnits(state, data, b, other(winner)).find((r) => r.owner === lose && r.unit === 'daimyo');
     if (ref) destroy(state, data, b, { ...ref, count: 1 });
+    tnote(b, winner, ref ? 'Killed the enemy daimyo' : 'No enemy daimyo was in the battle');
   }
 }
 
@@ -673,11 +687,14 @@ function rout(state: GameState, data: GameData, b: Battle): void {
   // The defender lost.
   if (hasEffect(data, b, 'attacker', 'preventRetreat')) {
     log(state, data, `${ownerName(data, b.defender)} can't retreat: every unit is destroyed.`);
+    const before = fallenCount(b);
     destroyAll(state, data, b, true);
+    tnote(b, 'attacker', `The defenders couldn't retreat: ${fallenCount(b) - before} more units destroyed`);
     return;
   }
   // Routed units are destroyed (not with Ordered Retreat); the rest are routed and retreat.
   const f = (state.provinces[b.location] ?? state.seaZones[b.location])?.forces[b.defender];
+  if (hasEffect(data, b, 'defender', 'noRout')) tnote(b, 'defender', 'Lost, but the army retreated in good order instead of being routed');
   if (!hasEffect(data, b, 'defender', 'noRout')) {
     for (const unit of UNIT_TYPES) {
       const n = countOf(f?.routed, unit);
@@ -767,6 +784,14 @@ function finish(state: GameState, data: GameData, b: Battle): void {
 function pursue(state: GameState, data: GameData, b: Battle, winner: Side): void {
   let left = sum(tacticEffects(data, b, winner), 'destroyRouted');
   if (left === 0) return;
+  const before = fallenCount(b);
+  pursueRouted(state, data, b, left);
+  const n = fallenCount(b) - before;
+  tnote(b, winner, n ? `Destroyed ${n} fleeing enemy unit${n === 1 ? '' : 's'}` : 'No routed enemy units were left to destroy');
+}
+
+function pursueRouted(state: GameState, data: GameData, b: Battle, amount: number): void {
+  let left = amount;
   const value = (r: BattleUnitRef) => data.units[r.unit].cost.rice + data.units[r.unit].cost.money;
   const refs = b.routed.filter((r) => r.unit !== 'daimyo').sort((x, y) => value(y) - value(x));
   for (const r of refs) {
